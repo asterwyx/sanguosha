@@ -460,7 +460,9 @@ export class Game {
     for (const trick of tricks) {
       if (!p.alive) return;
       if (!p.judgeZone.includes(trick)) continue;
-      if (await this.wuxieWindow(p, `判定区的【${trick.name}】`, [p])) {
+      if (await this.wuxieWindow(p, `判定区的【${trick.name}】`)) {
+        this.log(`${p.name} 判定区的【${trick.name}】被无懈可击抵消`, 'skill');
+        this.emit({ t: 'note', text: `${p.name} 判定区的【${trick.name}】被无懈可击抵消`, tone: 'skill' });
         this.removeJudgeCard(p, trick);
         this.discardCard(trick);
         continue;
@@ -1076,16 +1078,6 @@ export class Game {
       this.emit({ t: 'skill', playerId: user.id, name: '集智' });
     }
 
-    // 无懈可击窗口（延时锦囊在判定时再询问）
-    if (TRICK_NAMES.has(asName) && asName !== '无懈可击') {
-      if (await this.wuxieWindow(user, `【${asName}】`, targets, { skipUserWhileLive: true })) {
-        this.log(`【${asName}】被无懈可击抵消`, 'skill');
-        this.emit({ t: 'note', text: `${user.name} 的【${asName}】被无懈可击抵消`, tone: 'skill' });
-        for (const c of cards) this.discardCard(c);
-        return;
-      }
-    }
-
     const used = [...cards];
     switch (asName) {
       case '杀':
@@ -1099,12 +1091,12 @@ export class Game {
       }
       case '决斗': {
         const target = targets[0];
-        if (target) await this.resolveDuel(user, target, main);
+        if (target && !(await this.nullifyTarget(user, asName, target))) await this.resolveDuel(user, target, main);
         break;
       }
       case '过河拆桥': {
         const target = targets[0];
-        if (target) {
+        if (target && !(await this.nullifyTarget(user, asName, target))) {
           const pick = await this.pickCardFrom(user, [target.id], `过河拆桥：选择 ${target.name} 的一张牌弃置`);
           if (pick) {
             this.removeCard(pick.owner, pick.card);
@@ -1117,7 +1109,7 @@ export class Game {
       }
       case '顺手牵羊': {
         const target = targets[0];
-        if (target) {
+        if (target && !(await this.nullifyTarget(user, asName, target))) {
           const pick = await this.pickCardFrom(user, [target.id], `顺手牵羊：选择 ${target.name} 的一张牌获得`);
           if (pick) {
             this.removeCard(pick.owner, pick.card);
@@ -1131,6 +1123,7 @@ export class Game {
       case '万箭齐发': {
         for (const t of this.aliveInOrderFrom(user).filter((x) => x !== user)) {
           if (!t.alive || this.over) continue;
+          if (await this.nullifyTarget(user, asName, t)) continue;
           const ok = await this.provideCard(t, '闪', { reason: '响应万箭齐发', source: user, sourceCard: main });
           if (!ok) {
             await this.damage(t, 1, user, { cardName: '万箭齐发', card: main, usedCards: used });
@@ -1143,6 +1136,7 @@ export class Game {
       case '南蛮入侵': {
         for (const t of this.aliveInOrderFrom(user).filter((x) => x !== user)) {
           if (!t.alive || this.over) continue;
+          if (await this.nullifyTarget(user, asName, t)) continue;
           const ok = await this.provideCard(t, '杀', { reason: '响应南蛮入侵', source: user, sourceCard: main });
           if (!ok) {
             await this.damage(t, 1, user, { cardName: '南蛮入侵', card: main, usedCards: used });
@@ -1154,7 +1148,9 @@ export class Game {
       }
       case '桃园结义': {
         for (const t of this.aliveInOrderFrom(user)) {
-          if (t.alive) this.heal(t, 1, user);
+          if (!t.alive || t.hp >= t.maxHp) continue;
+          if (await this.nullifyTarget(user, asName, t)) continue;
+          this.heal(t, 1, user);
         }
         break;
       }
@@ -1164,6 +1160,7 @@ export class Game {
         this.log(`五谷丰登亮出：${pool.map((c) => cardLabel(c)).join('、')}`, 'info');
         for (const t of this.aliveInOrderFrom(user)) {
           if (!t.alive || pool.length === 0) continue;
+          if (await this.nullifyTarget(user, asName, t)) continue;
           const r = await this.io.ask(
             t.id,
             {
@@ -1187,11 +1184,11 @@ export class Game {
         break;
       }
       case '无中生有':
-        this.drawCards(user, 2);
+        if (!(await this.nullifyTarget(user, asName, user))) this.drawCards(user, 2);
         break;
       case '借刀杀人': {
         const holder = targets[0];
-        if (holder && holder.equips.weapon) {
+        if (holder && !(await this.nullifyTarget(user, asName, holder)) && holder.equips.weapon) {
           const victims = this.players.filter(
             (x) => x.alive && x !== holder && this.inAttackRange(holder, x) && !(hasSkill(x, '空城') && x.hand.length === 0),
           );
@@ -2002,12 +1999,15 @@ export class Game {
 
   // ───────────────────────────── 无懈可击 ─────────────────────────────
 
-  private async wuxieWindow(
-    user: PlayerState,
-    label: string,
-    targets: PlayerState[],
-    opts: { skipUserWhileLive?: boolean } = {},
-  ): Promise<boolean> {
+  /** 在锦囊对单个目标结算前开无懈可击窗口；返回 true 表示该目标的效果被抵消 */
+  private async nullifyTarget(user: PlayerState, cardName: string, target: PlayerState): Promise<boolean> {
+    if (!(await this.wuxieWindow(user, `【${cardName}】→ ${target.name}`, { skipUserWhileLive: true }))) return false;
+    this.log(`【${cardName}】对 ${target.name} 的效果被无懈可击抵消`, 'skill');
+    this.emit({ t: 'note', text: `【${cardName}】对 ${target.name} 的效果被无懈可击抵消`, tone: 'skill' });
+    return true;
+  }
+
+  private async wuxieWindow(user: PlayerState, label: string, opts: { skipUserWhileLive?: boolean } = {}): Promise<boolean> {
     let nullified = false;
     let lastResponder: string | null = null;
     for (let guard = 0; guard < 8; guard++) {
@@ -2020,7 +2020,6 @@ export class Game {
         if (lastResponder === p.id) continue;
         const cards = p.hand.filter((c) => c.name === '无懈可击');
         if (cards.length === 0) continue;
-        void targets;
         const r = await this.io.ask(
           p.id,
           {
