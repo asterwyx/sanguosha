@@ -66,6 +66,11 @@ let pendingAi = aiParam !== null && aiParam !== '0';
 let settingsOpen = false;
 let reconnectTimer: number | null = null;
 let manualClose = false;
+let countdownEnabled = localStorage.getItem('sgs.countdown') !== '0';
+let countdownReqId = -1;
+let countdownDeadline: number | null = null;
+let countdownUnlimited = false;
+let countdownSyncedRoom = '';
 
 /** 稳定的设备ID：优先 localStorage，其次 cookie；都没有就生成一个 */
 function getDeviceId(): string {
@@ -315,6 +320,9 @@ function resetEventLayer(): void {
   ackedCursor = -1;
   latestView = null;
   pendingAction = false;
+  countdownReqId = -1;
+  countdownDeadline = null;
+  countdownUnlimited = false;
   hpPreview.clear();
   if (stageTimer) window.clearTimeout(stageTimer);
   stageTimer = null;
@@ -325,6 +333,51 @@ function resetEventLayer(): void {
   }
   $('#table')?.classList.remove('staging');
 }
+
+/** 服务端每次下发视图都会带上剩余时间，用它校准本地倒计时 */
+function syncCountdown(v: GameView): void {
+  const env = v.request;
+  if (!env) {
+    countdownReqId = -1;
+    countdownDeadline = null;
+    countdownUnlimited = false;
+    return;
+  }
+  countdownReqId = env.id;
+  countdownUnlimited = env.expiresInMs === null;
+  countdownDeadline = env.expiresInMs === null ? null : Date.now() + env.expiresInMs;
+}
+
+function countdownText(): string {
+  if (countdownUnlimited) return '不限时';
+  if (countdownDeadline === null) return '';
+  const left = Math.max(0, countdownDeadline - Date.now());
+  return `剩余 ${Math.ceil(left / 1000)} 秒`;
+}
+
+function countdownEl(): HTMLElement {
+  const el = h('span', {
+    className: 'countdown',
+    title: countdownUnlimited ? '已关闭倒计时，操作不限时' : '本次操作剩余时间',
+  });
+  el.dataset.countdown = '1';
+  return el;
+}
+
+function updateCountdowns(): void {
+  const nodes = document.querySelectorAll<HTMLElement>('[data-countdown]');
+  if (!nodes.length) return;
+  const active = !!view?.request && countdownReqId === view.request.id;
+  const text = active ? countdownText() : '';
+  const urgent = active && !countdownUnlimited && countdownDeadline !== null && countdownDeadline - Date.now() <= 10000;
+  for (const node of Array.from(nodes)) {
+    node.textContent = text;
+    node.classList.toggle('off', active && countdownUnlimited);
+    node.classList.toggle('urgent', urgent);
+  }
+}
+
+window.setInterval(updateCountdowns, 250);
 
 /** 动画播完，告诉服务端“这一步看完了，可以继续” */
 function ackAnimations(cursor: number): void {
@@ -570,6 +623,7 @@ function connect(): void {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}/ws`);
   ws.addEventListener('open', () => {
+    countdownSyncedRoom = '';
     send({ t: 'hello', deviceId });
     render();
   });
@@ -637,6 +691,10 @@ function onMessage(msg: ServerMessage): void {
       room = msg.room;
       joinedCode = room.code;
       localStorage.setItem('sgs.room', joinedCode);
+      if (countdownSyncedRoom !== room.code) {
+        countdownSyncedRoom = room.code;
+        send({ t: 'countdown', enabled: countdownEnabled });
+      }
       if (pendingRoom && room.code === pendingRoom) {
         pendingRoom = '';
         history.replaceState(null, '', location.pathname);
@@ -648,6 +706,7 @@ function onMessage(msg: ServerMessage): void {
       break;
     case 'game': {
       handleIncomingView(msg.view);
+      syncCountdown(msg.view);
       const rid = msg.view.request?.id ?? -1;
       if (rid !== lastReqId) {
         lastReqId = rid;
@@ -691,6 +750,7 @@ function render(): void {
   renderCenter();
   renderAction();
   renderOverlay();
+  updateCountdowns();
 }
 
 // ───────────────────────── 首页 / 大厅 ─────────────────────────
@@ -1257,6 +1317,7 @@ function renderAction(): void {
   table?.classList.toggle('actioning', show);
   if (!show) return;
   box.classList.toggle('attention', canAct);
+  if (canAct) box.append(countdownEl());
   if (view.winner) {
     if (room && isHostMe()) {
       box.append(
@@ -1604,6 +1665,18 @@ function renderSettings(ov: HTMLElement): void {
   nameInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') save();
   });
+  const countdownInput = h('input', {
+    type: 'checkbox',
+    checked: countdownEnabled,
+  } as Record<string, unknown>);
+  countdownInput.addEventListener('change', () => {
+    countdownEnabled = countdownInput.checked;
+    localStorage.setItem('sgs.countdown', countdownEnabled ? '1' : '0');
+    if (room) countdownSyncedRoom = room.code;
+    send({ t: 'countdown', enabled: countdownEnabled });
+    updateCountdowns();
+    toast(countdownEnabled ? '操作倒计时已开启' : '操作倒计时已关闭，你的操作不再限时');
+  });
 
   box.append(
     h('div', { className: 'overlay-title', textContent: '设置' }),
@@ -1620,6 +1693,16 @@ function renderSettings(ov: HTMLElement): void {
       h('span', { className: 'settings-label', textContent: '设备ID' }),
       h('code', { title: deviceId, textContent: deviceId.length > 20 ? `${deviceId.slice(0, 20)}…` : deviceId }),
     ),
+    h(
+      'div',
+      { className: 'settings-row' },
+      h('span', { className: 'settings-label', textContent: '倒计时' }),
+      h('label', { className: 'settings-check' }, countdownInput, h('span', { textContent: '启用操作倒计时' })),
+    ),
+    h('div', {
+      className: 'settings-note',
+      textContent: '关闭后不再显示倒计时，轮到你操作时也不会因超时被自动跳过。',
+    }),
     h('div', { className: 'field' }, h('label', { textContent: '展示名字' }), nameInput),
     err,
     h(
@@ -1674,7 +1757,14 @@ function renderOverlay(): void {
 
   if (req.kind === 'pickCard') {
     const onlyPool = req.players.every((g) => g.id === '__pool');
-    box.append(h('div', { className: 'overlay-title', textContent: req.title }));
+    box.append(
+      h(
+        'div',
+        { className: 'overlay-head' },
+        h('div', { className: 'overlay-title', textContent: req.title }),
+        countdownEl(),
+      ),
+    );
     box.append(
       h('div', {
         className: 'overlay-sub',
@@ -1726,7 +1816,14 @@ function renderOverlay(): void {
       );
     }
   } else {
-    box.append(h('div', { className: 'overlay-title', textContent: '选择武将' }));
+    box.append(
+      h(
+        'div',
+        { className: 'overlay-head' },
+        h('div', { className: 'overlay-title', textContent: '选择武将' }),
+        countdownEl(),
+      ),
+    );
     box.append(h('div', { className: 'overlay-sub', textContent: '每人从 3 名武将中选择 1 名，选定后不可更改。' }));
     const grid = h('div', { className: 'hero-grid' });
     for (const hero of req.heroes) {

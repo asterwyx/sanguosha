@@ -74,6 +74,11 @@
   var settingsOpen = false;
   var reconnectTimer = null;
   var manualClose = false;
+  var countdownEnabled = localStorage.getItem("sgs.countdown") !== "0";
+  var countdownReqId = -1;
+  var countdownDeadline = null;
+  var countdownUnlimited = false;
+  var countdownSyncedRoom = "";
   function getDeviceId() {
     let id = localStorage.getItem("sgs.device") ?? "";
     if (!id) {
@@ -274,6 +279,9 @@
     ackedCursor = -1;
     latestView = null;
     pendingAction = false;
+    countdownReqId = -1;
+    countdownDeadline = null;
+    countdownUnlimited = false;
     hpPreview.clear();
     if (stageTimer) window.clearTimeout(stageTimer);
     stageTimer = null;
@@ -284,6 +292,45 @@
     }
     $("#table")?.classList.remove("staging");
   }
+  function syncCountdown(v) {
+    const env = v.request;
+    if (!env) {
+      countdownReqId = -1;
+      countdownDeadline = null;
+      countdownUnlimited = false;
+      return;
+    }
+    countdownReqId = env.id;
+    countdownUnlimited = env.expiresInMs === null;
+    countdownDeadline = env.expiresInMs === null ? null : Date.now() + env.expiresInMs;
+  }
+  function countdownText() {
+    if (countdownUnlimited) return "\u4E0D\u9650\u65F6";
+    if (countdownDeadline === null) return "";
+    const left = Math.max(0, countdownDeadline - Date.now());
+    return `\u5269\u4F59 ${Math.ceil(left / 1e3)} \u79D2`;
+  }
+  function countdownEl() {
+    const el = h("span", {
+      className: "countdown",
+      title: countdownUnlimited ? "\u5DF2\u5173\u95ED\u5012\u8BA1\u65F6\uFF0C\u64CD\u4F5C\u4E0D\u9650\u65F6" : "\u672C\u6B21\u64CD\u4F5C\u5269\u4F59\u65F6\u95F4"
+    });
+    el.dataset.countdown = "1";
+    return el;
+  }
+  function updateCountdowns() {
+    const nodes = document.querySelectorAll("[data-countdown]");
+    if (!nodes.length) return;
+    const active = !!view?.request && countdownReqId === view.request.id;
+    const text = active ? countdownText() : "";
+    const urgent = active && !countdownUnlimited && countdownDeadline !== null && countdownDeadline - Date.now() <= 1e4;
+    for (const node of Array.from(nodes)) {
+      node.textContent = text;
+      node.classList.toggle("off", active && countdownUnlimited);
+      node.classList.toggle("urgent", urgent);
+    }
+  }
+  window.setInterval(updateCountdowns, 250);
   function ackAnimations(cursor) {
     if (!Number.isFinite(cursor) || cursor <= ackedCursor) return;
     ackedCursor = cursor;
@@ -510,6 +557,7 @@
     const proto = location.protocol === "https:" ? "wss" : "ws";
     ws = new WebSocket(`${proto}://${location.host}/ws`);
     ws.addEventListener("open", () => {
+      countdownSyncedRoom = "";
       send({ t: "hello", deviceId });
       render();
     });
@@ -576,6 +624,10 @@
         room = msg.room;
         joinedCode = room.code;
         localStorage.setItem("sgs.room", joinedCode);
+        if (countdownSyncedRoom !== room.code) {
+          countdownSyncedRoom = room.code;
+          send({ t: "countdown", enabled: countdownEnabled });
+        }
         if (pendingRoom && room.code === pendingRoom) {
           pendingRoom = "";
           history.replaceState(null, "", location.pathname);
@@ -587,6 +639,7 @@
         break;
       case "game": {
         handleIncomingView(msg.view);
+        syncCountdown(msg.view);
         const rid = msg.view.request?.id ?? -1;
         if (rid !== lastReqId) {
           lastReqId = rid;
@@ -627,6 +680,7 @@
     renderCenter();
     renderAction();
     renderOverlay();
+    updateCountdowns();
   }
   function renderHome() {
     const box = $("#screen-home");
@@ -1152,6 +1206,7 @@
     table?.classList.toggle("actioning", show);
     if (!show) return;
     box.classList.toggle("attention", canAct);
+    if (canAct) box.append(countdownEl());
     if (view.winner) {
       if (room && isHostMe()) {
         box.append(
@@ -1474,6 +1529,18 @@
     nameInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") save();
     });
+    const countdownInput = h("input", {
+      type: "checkbox",
+      checked: countdownEnabled
+    });
+    countdownInput.addEventListener("change", () => {
+      countdownEnabled = countdownInput.checked;
+      localStorage.setItem("sgs.countdown", countdownEnabled ? "1" : "0");
+      if (room) countdownSyncedRoom = room.code;
+      send({ t: "countdown", enabled: countdownEnabled });
+      updateCountdowns();
+      toast(countdownEnabled ? "\u64CD\u4F5C\u5012\u8BA1\u65F6\u5DF2\u5F00\u542F" : "\u64CD\u4F5C\u5012\u8BA1\u65F6\u5DF2\u5173\u95ED\uFF0C\u4F60\u7684\u64CD\u4F5C\u4E0D\u518D\u9650\u65F6");
+    });
     box.append(
       h("div", { className: "overlay-title", textContent: "\u8BBE\u7F6E" }),
       h("div", { className: "overlay-sub", textContent: "\u7528\u6237\u540D\u662F\u552F\u4E00ID\uFF0C\u5C55\u793A\u540D\u5B57\u53EA\u5F71\u54CD\u522B\u4EBA\u770B\u5230\u7684\u540D\u5B57\u3002" }),
@@ -1489,6 +1556,16 @@
         h("span", { className: "settings-label", textContent: "\u8BBE\u5907ID" }),
         h("code", { title: deviceId, textContent: deviceId.length > 20 ? `${deviceId.slice(0, 20)}\u2026` : deviceId })
       ),
+      h(
+        "div",
+        { className: "settings-row" },
+        h("span", { className: "settings-label", textContent: "\u5012\u8BA1\u65F6" }),
+        h("label", { className: "settings-check" }, countdownInput, h("span", { textContent: "\u542F\u7528\u64CD\u4F5C\u5012\u8BA1\u65F6" }))
+      ),
+      h("div", {
+        className: "settings-note",
+        textContent: "\u5173\u95ED\u540E\u4E0D\u518D\u663E\u793A\u5012\u8BA1\u65F6\uFF0C\u8F6E\u5230\u4F60\u64CD\u4F5C\u65F6\u4E5F\u4E0D\u4F1A\u56E0\u8D85\u65F6\u88AB\u81EA\u52A8\u8DF3\u8FC7\u3002"
+      }),
       h("div", { className: "field" }, h("label", { textContent: "\u5C55\u793A\u540D\u5B57" }), nameInput),
       err,
       h(
@@ -1540,7 +1617,14 @@
     const box = h("div", { className: "overlay-box" });
     if (req.kind === "pickCard") {
       const onlyPool = req.players.every((g) => g.id === "__pool");
-      box.append(h("div", { className: "overlay-title", textContent: req.title }));
+      box.append(
+        h(
+          "div",
+          { className: "overlay-head" },
+          h("div", { className: "overlay-title", textContent: req.title }),
+          countdownEl()
+        )
+      );
       box.append(
         h("div", {
           className: "overlay-sub",
@@ -1594,7 +1678,14 @@
         );
       }
     } else {
-      box.append(h("div", { className: "overlay-title", textContent: "\u9009\u62E9\u6B66\u5C06" }));
+      box.append(
+        h(
+          "div",
+          { className: "overlay-head" },
+          h("div", { className: "overlay-title", textContent: "\u9009\u62E9\u6B66\u5C06" }),
+          countdownEl()
+        )
+      );
       box.append(h("div", { className: "overlay-sub", textContent: "\u6BCF\u4EBA\u4ECE 3 \u540D\u6B66\u5C06\u4E2D\u9009\u62E9 1 \u540D\uFF0C\u9009\u5B9A\u540E\u4E0D\u53EF\u66F4\u6539\u3002" }));
       const grid = h("div", { className: "hero-grid" });
       for (const hero of req.heroes) {

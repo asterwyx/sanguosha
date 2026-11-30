@@ -39,6 +39,8 @@ export interface RequestEnvelope {
   id: number;
   request: Request;
   defaultResponse: ActionResponse;
+  /** 序列化时剩余的作答时间；null 表示该玩家关闭了倒计时，不限时 */
+  expiresInMs: number | null;
 }
 
 export interface PlayerPublic {
@@ -139,6 +141,7 @@ export type ClientMessage =
   | { t: 'start' }
   | { t: 'action'; id: number; response: ActionResponse }
   | { t: 'animDone'; id: number }
+  | { t: 'countdown'; enabled: boolean }
   | { t: 'chat'; text: string }
   | { t: 'restart' }
   | { t: 'kick'; playerId: string };
