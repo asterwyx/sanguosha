@@ -36,6 +36,15 @@ button { cursor: pointer; }
 
 #app { min-height: 100%; }
 
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: url("./assets/art/battlefield.webp") center / cover no-repeat;
+  opacity: .32;
+}
+
 /* ───────────────── 通用控件 ───────────────── */
 .btn {
   border: 1px solid var(--line);
@@ -77,15 +86,39 @@ input:focus, select:focus { border-color: var(--gold); }
   align-items: center;
   justify-content: center;
   padding: 24px;
+  position: relative;
+  isolation: isolate;
+}
+#screen-home::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: linear-gradient(90deg, rgba(6,14,11,.35), rgba(6,14,11,.08) 50%, rgba(6,14,11,.4)), url("./assets/art/battlefield.webp") center / cover no-repeat;
+}
+#screen-home::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, transparent 15%, rgba(5,12,9,.58) 100%);
 }
 .home-box {
   width: min(460px, 100%);
-  background: var(--panel);
+  background: linear-gradient(145deg, rgba(31,48,39,.94), rgba(12,24,19,.94));
   border: 1px solid var(--line);
   border-radius: 18px;
   padding: 26px;
   box-shadow: var(--shadow);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(10px);
+}
+.home-box::before {
+  content: "";
+  display: block;
+  width: 62px;
+  height: 2px;
+  margin: -8px auto 18px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
 }
 .home-title {
   font-family: "Noto Serif SC", "Songti SC", serif;
@@ -137,6 +170,9 @@ input:focus, select:focus { border-color: var(--gold); }
 .settings-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .settings-check input { width: 16px; height: 16px; accent-color: var(--gold); }
 .settings-note { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 2px 0 14px 74px; }
+.sound-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.sound-toggle input { accent-color: var(--gold); width: 17px; height: 17px; }
+.volume-input { flex: 1; accent-color: var(--gold); padding: 0; }
 
 /* ───────────────── 大厅 ───────────────── */
 .lobby-box { width: min(560px, 100%); }
@@ -180,6 +216,8 @@ input:focus, select:focus { border-color: var(--gold); }
   min-width: 0;
   min-height: 0;
   background:
+    linear-gradient(rgba(7,19,14,.34), rgba(6,16,12,.66)),
+    url("./assets/art/battlefield.webp") center / cover no-repeat,
     radial-gradient(ellipse at 50% 46%, rgba(48, 92, 72, 0.45), transparent 62%),
     radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.25) 100%);
   overflow: hidden;
@@ -197,6 +235,8 @@ input:focus, select:focus { border-color: var(--gold); }
 .center-sub { color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.7; }
 .center-piles { display: flex; justify-content: center; gap: 18px; margin-top: 10px; }
 .pile { border: 1px dashed var(--line); border-radius: 8px; padding: 4px 9px; font-size: 11px; color: var(--muted); }
+.pile.draw-pile { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.draw-pile img { width: 30px; height: 42px; border-radius: 3px; box-shadow: 2px 2px 0 #0d1b15, 3px 3px 0 var(--line); }
 
 /* 座位 */
 .seat {
@@ -206,11 +246,24 @@ input:focus, select:focus { border-color: var(--gold); }
   background: var(--panel);
   border: 1px solid rgba(255,255,255,0.09);
   border-radius: 12px;
-  padding: 8px 9px;
+  padding: 8px 9px 8px 64px;
   box-shadow: 0 4px 14px rgba(0,0,0,0.3);
   transition: 0.15s;
   font-size: 12px;
 }
+.seat-portrait {
+  position: absolute;
+  left: 6px;
+  top: 7px;
+  width: 50px;
+  height: 62px;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  filter: saturate(.8);
+}
+.seat-content { min-width: 0; }
 .seat.current { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(217,180,95,0.25); }
 .seat.dead { opacity: 0.45; filter: grayscale(0.7); }
 .seat.targetable { cursor: pointer; border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), 0 0 18px rgba(106,168,216,0.3); }
@@ -252,6 +305,16 @@ input:focus, select:focus { border-color: var(--gold); }
   display: flex; gap: 16px; align-items: flex-end;
 }
 .my-info { width: 190px; flex: none; padding-bottom: 4px; }
+.my-portrait {
+  float: left;
+  width: 60px;
+  height: 76px;
+  margin: 0 10px 5px 0;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
 .my-name { font-family: "Noto Serif SC", serif; font-size: 17px; color: var(--gold-soft); }
 .my-sub { color: var(--muted); font-size: 12px; margin-top: 3px; }
 .my-hp { margin-top: 6px; }
@@ -276,7 +339,7 @@ input:focus, select:focus { border-color: var(--gold); }
   width: var(--card-w); height: var(--card-h);
   flex: none;
   border-radius: 8px;
-  background: linear-gradient(160deg, #fdf8ea, #efe4c9);
+  background: linear-gradient(160deg, rgba(253,248,234,.5), rgba(239,228,201,.4)), url("./assets/art/card-paper.webp") center / cover;
   color: #2a2418;
   border: 1px solid #b9a87f;
   box-shadow: 0 3px 8px rgba(0,0,0,0.4);
@@ -285,6 +348,16 @@ input:focus, select:focus { border-color: var(--gold); }
   user-select: none;
   padding: 2px;
   font-family: "Noto Serif SC", "Songti SC", serif;
+}
+.card > span { z-index: 1; }
+.card .card-watermark {
+  position: absolute;
+  inset: 20% 0 auto;
+  text-align: center;
+  font-size: 58px;
+  line-height: 1;
+  opacity: .055;
+  pointer-events: none;
 }
 .card .suit { position: absolute; left: 5px; top: 3px; font-size: 13px; line-height: 1; }
 .card .rank { position: absolute; right: 5px; top: 2px; font-size: 12px; line-height: 1; font-weight: 700; }
@@ -380,9 +453,18 @@ button.card { padding: 2px; }
 .hero-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .hero-card {
   text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 12px; padding: 14px; transition: 0.15s;
+  border-radius: 12px; padding: 0 14px 14px; transition: 0.15s; overflow: hidden;
 }
 .hero-card:hover { border-color: var(--gold); background: rgba(255,255,255,0.06); transform: translateY(-2px); }
+.hero-art {
+  height: 165px;
+  margin: 0 -14px 12px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: #253c32;
+}
+.hero-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; transition: transform .25s; }
+.hero-card:hover .hero-art img { transform: scale(1.035); }
 .hero-name { font-family: "Noto Serif SC", serif; font-size: 20px; color: var(--gold-soft); display: flex; align-items: center; gap: 8px; }
 .hero-meta { color: var(--muted); font-size: 12px; margin: 4px 0 10px; }
 .hero-skill { margin-top: 8px; }
@@ -584,12 +666,14 @@ button.card { padding: 2px; }
 
 /* 手机：仍然是环形棋盘，只是座位和手牌整体缩小，操作面板下移避开左右座位 */
 @media (max-width: 600px) {
-  :root { --card-w: 56px; --card-h: 80px; --seat-w: 96px; }
+  :root { --card-w: 56px; --card-h: 80px; --seat-w: 108px; }
   #me { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px 8px 4px; }
   .my-info { width: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 0; }
   .my-sub { margin: 0; }
   .hand { padding: 6px 2px 4px; }
-  .seat { font-size: 10px; padding: 6px; }
+  .my-portrait { width: 36px; height: 48px; margin: 0 2px 0 0; }
+  .seat { font-size: 10px; padding: 6px 6px 6px 43px; }
+  .seat-portrait { width: 32px; height: 45px; left: 5px; top: 6px; }
   .seat-head { gap: 3px; }
   .seat-name { font-size: 11px; }
   .seat-hero { font-size: 11px; }
@@ -622,7 +706,8 @@ button.card { padding: 2px; }
 /* 平板横屏 / 小笔记本：仍然用环形棋盘，但整体缩小一点 */
 @media (min-width: 901px) and (max-width: 1200px) {
   :root { --card-w: 68px; --card-h: 96px; --seat-w: 132px; }
-  .seat { width: var(--seat-w); font-size: 11px; padding: 7px 8px; }
+  .seat { width: var(--seat-w); font-size: 11px; padding: 7px 8px 7px 58px; }
+  .seat-portrait { width: 44px; height: 58px; }
   .seat-name { font-size: 12px; }
   .my-info { width: 160px; }
   #action { max-width: min(620px, 62vw); }

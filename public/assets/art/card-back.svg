@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="250" viewBox="0 0 180 250">
+  <defs><pattern id="weave" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 10 10 0l10 10-10 10z" fill="none" stroke="#c3a660" stroke-width=".6" opacity=".18"/></pattern><radialGradient id="seal"><stop stop-color="#87533a"/><stop offset="1" stop-color="#4b3325"/></radialGradient></defs>
+  <path fill="#172b23" d="M0 0h180v250H0z"/><path fill="url(#weave)" d="M0 0h180v250H0z"/>
+  <path fill="none" stroke="#c1a369" d="M7 7h166v236H7zM12 12h156v226H12z"/>
+  <path fill="none" stroke="#c1a369" opacity=".4" d="M18 44V18h26m92 0h26v26M18 206v26h26m92 0h26v-26"/>
+  <circle cx="90" cy="125" r="49" fill="url(#seal)" stroke="#c1a369" stroke-width="2"/><circle cx="90" cy="125" r="42" fill="none" stroke="#c1a369" stroke-width=".7"/>
+  <text x="90" y="142" text-anchor="middle" fill="#e3c987" font-size="49" font-family="serif">杀</text>
+</svg>

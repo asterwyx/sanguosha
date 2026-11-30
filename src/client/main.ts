@@ -15,6 +15,7 @@ import type {
 } from '../shared/protocol.js';
 import type { Card, Hero } from '../shared/types.js';
 import { IDENTITY_LABEL, KINGDOM_LABEL, SUIT_LABEL, cardColor, cardLabel, rankLabel } from '../shared/types.js';
+import { isSoundEnabled, playSound, primeAudio, setSoundEnabled, setSoundVolume, soundVolume } from './audio.js';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => document.querySelector(sel) as T;
 
@@ -452,12 +453,14 @@ function applyEvent(ev: GameEvent): number {
   switch (ev.t) {
     case 'turn': {
       const ms = 1600;
+      playSound('turn');
       ringSeat(ev.playerId, 'gold', ms);
       showStage(`<div class="stage-turn">${esc(name)} 的回合</div>`, ms);
       return ms;
     }
     case 'play': {
       const ms = 2200;
+      playSound(ev.name === '杀' ? 'slash' : 'card');
       ringSeat(ev.playerId, 'gold', ms);
       for (const t of ev.targets) {
         if (t === ev.playerId) continue;
@@ -477,6 +480,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'respond': {
       const ms = 1500;
+      playSound(ev.name === '杀' ? 'slash' : ev.name === '闪' ? 'dodge' : 'card');
       ringSeat(ev.playerId, 'gold', ms);
       const card = ev.card ? bigCard(ev.card) : '';
       showStage(
@@ -488,6 +492,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'judge': {
       const ms = 2100;
+      playSound('card');
       ringSeat(ev.playerId, 'gold', ms);
       const card = ev.card ? bigCard(ev.card) : '';
       showStage(
@@ -500,6 +505,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'damage': {
       const ms = 1400;
+      playSound('damage');
       ringSeat(ev.playerId, 'red', ms);
       floatOn(ev.playerId, `-${ev.amount}`, 'dmg');
       applyHpPreview(ev.playerId, ev.hp, maxHp);
@@ -515,6 +521,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'heal': {
       const ms = 1300;
+      playSound('heal');
       ringSeat(ev.playerId, 'green', ms);
       floatOn(ev.playerId, `+${ev.amount}`, 'heal');
       applyHpPreview(ev.playerId, ev.hp, maxHp);
@@ -528,6 +535,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'draw': {
       const ms = 800;
+      playSound('draw');
       ringSeat(ev.playerId, 'gold', ms);
       floatOn(ev.playerId, `+${ev.count} 张`, 'draw');
       showStage(
@@ -540,6 +548,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'skill': {
       const ms = 1400;
+      playSound('skill');
       ringSeat(ev.playerId, 'gold', ms);
       showStage(
         `<div class="stage-inner"><div class="stage-text">${esc(name)} 发动 <b>【${esc(ev.name)}】</b></div></div>`,
@@ -549,6 +558,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'dying': {
       const ms = 2000;
+      playSound('damage');
       ringSeat(ev.playerId, 'red', ms);
       floatOn(ev.playerId, '濒死!', 'dying');
       showStage(
@@ -559,12 +569,14 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'death': {
       const ms = 2000;
+      playSound('death');
       ringSeat(ev.playerId, 'gray', ms);
       showStage(`<div class="stage-turn" style="color:#c9b48c">${esc(name)} 阵亡</div>`, ms);
       return ms;
     }
     case 'equip': {
       const ms = 1700;
+      playSound('card');
       ringSeat(ev.playerId, 'gold', ms);
       showStage(
         `<div class="stage-inner">${bigCard(ev.card)}<div class="stage-text">${esc(name)} 装备 <b>【${esc(
@@ -577,6 +589,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'discard': {
       const ms = 2000;
+      playSound('card');
       ringSeat(ev.playerId, 'gold', ms);
       const cards = ev.cards.slice(0, 4).map((c) => midCard(c)).join('');
       showStage(
@@ -589,6 +602,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'gain': {
       const ms = 1700;
+      playSound('draw');
       ringSeat(ev.playerId, 'gold', ms);
       const card = ev.card ? bigCard(ev.card) : '';
       showStage(
@@ -1097,25 +1111,35 @@ function seatEl(p: PlayerPublic, canTarget: boolean, chosen: boolean): HTMLEleme
   const ident = p.identity ? IDENTITY_LABEL[p.identity] : '?';
 
   el.append(
+    h('img', {
+      className: 'seat-portrait',
+      src: `./assets/art/hero-${p.kingdom}.webp`,
+      alt: '',
+      draggable: false,
+    } as Record<string, unknown>),
     h(
       'div',
-      { className: 'seat-head' },
-      h('span', { className: `kingdom ${p.kingdom}`, textContent: KINGDOM_LABEL[p.kingdom] }),
-      h('span', { className: 'seat-name', textContent: p.name }),
-      h('span', { className: `chip ${p.identity ? IDENTITY_CLASS[p.identity] : ''}`, textContent: ident }),
-    ),
-    h('div', { className: 'seat-hero', textContent: `${hero}${p.alive ? '' : ' · 阵亡'}` }),
-    h(
-      'div',
-      { className: 'seat-hp' },
-      ...Array.from({ length: Math.max(hp.max, 0) }, (_, i) => h('span', { className: `hp-dot ${i < hp.hp ? 'on' : ''}` })),
-      h('span', { className: 'hp-num', textContent: `${Math.max(0, hp.hp)}/${hp.max}` }),
-    ),
-    h(
-      'div',
-      { className: 'seat-cards' },
-      h('span', { className: 'handcount', textContent: `手牌 ${p.handCount}` }),
-      !p.connected ? h('span', { className: 'offline', textContent: '掉线' }) : null,
+      { className: 'seat-content' },
+      h(
+        'div',
+        { className: 'seat-head' },
+        h('span', { className: `kingdom ${p.kingdom}`, textContent: KINGDOM_LABEL[p.kingdom] }),
+        h('span', { className: 'seat-name', textContent: p.name }),
+        h('span', { className: `chip ${p.identity ? IDENTITY_CLASS[p.identity] : ''}`, textContent: ident }),
+      ),
+      h('div', { className: 'seat-hero', textContent: `${hero}${p.alive ? '' : ' · 阵亡'}` }),
+      h(
+        'div',
+        { className: 'seat-hp' },
+        ...Array.from({ length: Math.max(hp.max, 0) }, (_, i) => h('span', { className: `hp-dot ${i < hp.hp ? 'on' : ''}` })),
+        h('span', { className: 'hp-num', textContent: `${Math.max(0, hp.hp)}/${hp.max}` }),
+      ),
+      h(
+        'div',
+        { className: 'seat-cards' },
+        h('span', { className: 'handcount', textContent: `手牌 ${p.handCount}` }),
+        !p.connected ? h('span', { className: 'offline', textContent: '掉线' }) : null,
+      ),
     ),
   );
 
@@ -1160,7 +1184,12 @@ function renderCenter(): void {
     h(
       'div',
       { className: 'center-piles' },
-      h('span', { className: 'pile', textContent: `牌堆 ${view.deckCount}` }),
+      h(
+        'span',
+        { className: 'pile draw-pile' },
+        h('img', { src: './assets/art/card-back.webp', alt: '', draggable: false } as Record<string, unknown>),
+        `牌堆 ${view.deckCount}`,
+      ),
       h('span', { className: 'pile', textContent: `弃牌 ${view.discardCount}` }),
     ),
   );
@@ -1176,6 +1205,12 @@ function renderMe(): void {
   info.dataset.pid = me.id;
   const hp = hpOf(me);
   info.append(
+    h('img', {
+      className: 'my-portrait',
+      src: `./assets/art/hero-${me.kingdom}.webp`,
+      alt: me.heroName ?? '',
+      draggable: false,
+    } as Record<string, unknown>),
     h('div', { className: 'my-name', textContent: `${me.name}${me.identity ? ` · ${IDENTITY_LABEL[me.identity]}` : ''}` }),
     h('div', { className: 'my-sub', textContent: `${me.heroName ?? ''}（${KINGDOM_LABEL[me.kingdom]}）` }),
     h(
@@ -1652,6 +1687,27 @@ function renderSettings(ov: HTMLElement): void {
   ov.innerHTML = '';
   const box = h('div', { className: 'overlay-box settings-box' });
   const nameInput = h('input', { maxLength: 16, value: profile.name } as Record<string, unknown>);
+  const soundToggle = h('input', {
+    type: 'checkbox',
+    checked: isSoundEnabled(),
+    onchange: (event: Event) => {
+      const checked = (event.currentTarget as HTMLInputElement).checked;
+      setSoundEnabled(checked);
+      if (checked) playSound('click');
+    },
+  } as Record<string, unknown>);
+  const volumeInput = h('input', {
+    className: 'volume-input',
+    type: 'range',
+    min: 0,
+    max: 100,
+    step: 5,
+    value: Math.round(soundVolume() * 100),
+    oninput: (event: Event) => {
+      setSoundVolume(Number((event.currentTarget as HTMLInputElement).value) / 100);
+    },
+    onchange: () => playSound('click'),
+  } as Record<string, unknown>);
   const err = h('div', { className: 'err' });
   const save = () => {
     const name = nameInput.value.trim();
@@ -1704,6 +1760,24 @@ function renderSettings(ov: HTMLElement): void {
       textContent: '关闭后不再显示倒计时，轮到你操作时也不会因超时被自动跳过。',
     }),
     h('div', { className: 'field' }, h('label', { textContent: '展示名字' }), nameInput),
+    h('div', { className: 'settings-sep' }),
+    h(
+      'div',
+      { className: 'settings-row' },
+      h('span', { className: 'settings-label', textContent: '游戏音效' }),
+      h('label', { className: 'sound-toggle' }, soundToggle, '出牌、伤害与回合提示'),
+      h('button', {
+        className: 'btn small ghost',
+        textContent: '试听',
+        onclick: () => playSound('skill'),
+      } as Record<string, unknown>),
+    ),
+    h(
+      'div',
+      { className: 'settings-row' },
+      h('span', { className: 'settings-label', textContent: '音量' }),
+      volumeInput,
+    ),
     err,
     h(
       'div',
@@ -1841,6 +1915,13 @@ function renderOverlay(): void {
 function heroCardEl(hero: Hero, onclick: () => void): HTMLElement {
   const card = h('button', { className: 'hero-card', onclick } as Record<string, unknown>);
   card.append(
+    h('div', { className: `hero-art ${hero.kingdom}` },
+      h('img', {
+        src: `./assets/art/hero-${hero.kingdom}.webp`,
+        alt: `${KINGDOM_LABEL[hero.kingdom]}势力武将`,
+        draggable: false,
+      } as Record<string, unknown>),
+    ),
     h(
       'div',
       { className: 'hero-name' },
@@ -1862,6 +1943,7 @@ function cardEl(card: Card, size?: 'small'): HTMLButtonElement {
   if (size === 'small') cls.push('small');
   const node = h('button', { className: cls.join(' '), title: CARD_TEXT[card.name] ?? '' } as Record<string, unknown>);
   node.append(
+    h('span', { className: 'card-watermark', textContent: card.type === 'equip' ? '器' : card.type === 'basic' ? '武' : '策' }),
     h('span', { className: 'suit', textContent: SUIT_LABEL[card.suit] }),
     h('span', { className: 'rank', textContent: rankLabel(card.rank) }),
     h('span', { className: 'cname', textContent: card.name }),
@@ -1877,6 +1959,8 @@ document.addEventListener(
   (e) => {
     const btn = (e.target as HTMLElement | null)?.closest('button');
     if (!btn || (btn as HTMLButtonElement).disabled) return;
+    primeAudio();
+    playSound('click');
     btn.classList.add('pressed');
     window.setTimeout(() => btn.classList.remove('pressed'), 160);
   },
