@@ -32,6 +32,8 @@ interface RoomPlayer {
   connected: boolean;
   conn?: Conn;
   isBot?: boolean;
+  /** 是否启用操作倒计时；关闭后该玩家的请求不会超时 */
+  countdown: boolean;
 }
 
 interface Pending {
@@ -39,7 +41,11 @@ interface Pending {
   request: Request;
   defaultResponse: ActionResponse;
   resolve: (r: ActionResponse) => void;
-  timer: NodeJS.Timeout;
+  timer: NodeJS.Timeout | null;
+  /** 绝对截止时间；null 表示不限时 */
+  expiresAt: number | null;
+  /** 启用倒计时时一次请求的总时长 */
+  timeoutMs: number;
 }
 
 let roomSeq = 0;
@@ -106,6 +112,7 @@ export class Room {
       ready: false,
       connected: true,
       conn,
+      countdown: true,
     };
     this.players.push(p);
     conn.room = this;
@@ -187,6 +194,10 @@ export class Room {
         if (Number.isFinite(n)) this.acked.set(pid, Math.max(this.acked.get(pid) ?? 0, n));
         return;
       }
+      case 'countdown': {
+        this.setCountdown(pid, !!msg.enabled);
+        return;
+      }
       case 'chat': {
         const text = String(msg.text ?? '').slice(0, 300).trim();
         if (!text) return;
@@ -228,6 +239,7 @@ export class Room {
         ready: true,
         connected: true,
         isBot: true,
+        countdown: true,
       });
     }
   }
@@ -297,23 +309,26 @@ export class Room {
       const id = ++this.askSeq;
       const prev = this.pending.get(playerId);
       if (prev) {
-        clearTimeout(prev.timer);
+        if (prev.timer) clearTimeout(prev.timer);
         prev.resolve(prev.defaultResponse);
         this.pending.delete(playerId);
       }
-      const timer = setTimeout(() => {
-        const cur = this.pending.get(playerId);
-        if (!cur || cur.id !== id) return;
-        this.pending.delete(playerId);
-        cur.resolve(defaultResponse);
-        this.scheduleUpdate();
-      }, Math.max(5000, timeoutMs));
-
-      this.pending.set(playerId, { id, request, defaultResponse, resolve, timer });
 
       const p = this.players.find((x) => x.id === playerId);
+      const pending: Pending = {
+        id,
+        request,
+        defaultResponse,
+        resolve,
+        timer: null,
+        expiresAt: null,
+        timeoutMs: Math.max(5000, timeoutMs),
+      };
+      this.pending.set(playerId, pending);
+      if (p?.countdown !== false) this.startTimer(playerId, pending, pending.timeoutMs);
+
       if (!p || !p.connected || !p.conn) {
-        clearTimeout(timer);
+        if (pending.timer) clearTimeout(pending.timer);
         this.pending.delete(playerId);
         resolve(defaultResponse);
         return;
@@ -323,10 +338,40 @@ export class Room {
     });
   }
 
+  private startTimer(playerId: string, pending: Pending, waitMs: number): void {
+    if (pending.timer) clearTimeout(pending.timer);
+    pending.expiresAt = Date.now() + waitMs;
+    pending.timer = setTimeout(() => {
+      const cur = this.pending.get(playerId);
+      if (!cur || cur.id !== pending.id) return;
+      this.pending.delete(playerId);
+      cur.resolve(cur.defaultResponse);
+      this.scheduleUpdate();
+    }, waitMs);
+  }
+
+  /** 玩家切换倒计时开关：关闭时取消当前请求的超时，重新开启时补上完整时限 */
+  private setCountdown(playerId: string, enabled: boolean): void {
+    const p = this.players.find((x) => x.id === playerId);
+    if (!p) return;
+    p.countdown = enabled;
+    const cur = this.pending.get(playerId);
+    if (cur) {
+      if (enabled) {
+        if (!cur.timer) this.startTimer(playerId, cur, cur.timeoutMs);
+      } else {
+        if (cur.timer) clearTimeout(cur.timer);
+        cur.timer = null;
+        cur.expiresAt = null;
+      }
+    }
+    this.scheduleUpdate();
+  }
+
   private onAction(playerId: string, id: number, response: ActionResponse): void {
     const cur = this.pending.get(playerId);
     if (!cur || cur.id !== id) return;
-    clearTimeout(cur.timer);
+    if (cur.timer) clearTimeout(cur.timer);
     this.pending.delete(playerId);
     cur.resolve(response ?? { pass: true });
     this.scheduleUpdate();
@@ -335,7 +380,7 @@ export class Room {
   private resolvePendingForDisconnected(playerId: string): void {
     const cur = this.pending.get(playerId);
     if (!cur) return;
-    clearTimeout(cur.timer);
+    if (cur.timer) clearTimeout(cur.timer);
     this.pending.delete(playerId);
     cur.resolve(cur.defaultResponse);
   }
@@ -344,7 +389,14 @@ export class Room {
     if (!this.game) return undefined;
     const view = this.game.viewFor(playerId);
     const pending = this.pending.get(playerId);
-    if (pending) view.request = { id: pending.id, request: pending.request, defaultResponse: pending.defaultResponse };
+    if (pending) {
+      view.request = {
+        id: pending.id,
+        request: pending.request,
+        defaultResponse: pending.defaultResponse,
+        expiresInMs: pending.expiresAt === null ? null : Math.max(0, pending.expiresAt - Date.now()),
+      };
+    }
     return view;
   }
 
@@ -413,7 +465,7 @@ export class Room {
     if (this.emptyTimer) clearTimeout(this.emptyTimer);
     if (this.updateTimer) clearImmediate(this.updateTimer);
     for (const cur of this.pending.values()) {
-      clearTimeout(cur.timer);
+      if (cur.timer) clearTimeout(cur.timer);
       cur.resolve(cur.defaultResponse);
     }
     this.pending.clear();
