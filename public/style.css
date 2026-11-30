@@ -293,10 +293,10 @@ input:focus, select:focus { border-color: var(--gold); }
 .card.black { color: #23231f; }
 .card .ctype { position: absolute; bottom: 3px; font-size: 9px; opacity: 0.55; }
 button.card { padding: 2px; }
-.hand .card.selectable { box-shadow: 0 0 0 1px rgba(217, 180, 95, 0.85), 0 0 14px rgba(217, 180, 95, 0.22); }
+.hand .card.selectable:not(.selected) { box-shadow: 0 0 0 1px rgba(217, 180, 95, 0.85), 0 0 14px rgba(217, 180, 95, 0.22); }
 .hand .card.disabled { opacity: 0.5; }
 .card.selectable { cursor: pointer; }
-.card.selectable:hover { transform: translateY(-6px); box-shadow: 0 8px 16px rgba(0,0,0,0.5); z-index: 3; }
+.card.selectable:hover:not(.selected) { transform: translateY(-6px); box-shadow: 0 8px 16px rgba(0,0,0,0.5); z-index: 3; }
 .card.selected { transform: translateY(-10px); box-shadow: 0 0 0 2px var(--gold), 0 8px 18px rgba(0,0,0,0.5); z-index: 3; }
 .card.disabled { filter: grayscale(0.5) brightness(0.72); cursor: not-allowed; }
 .card.small { --card-w: 46px; --card-h: 64px; }
