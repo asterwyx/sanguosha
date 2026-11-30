@@ -1,0 +1,18 @@
+services:
+  sanguosha:
+    build: .
+    image: sanguosha-lan:latest
+    container_name: sanguosha
+    ports:
+      - "3100:3100"
+    environment:
+      PORT: "3100"
+      SQLITE_PATH: "/data/sgs.db"
+      # 用域名/反代时取消注释，启动日志会显示这个地址
+      # PUBLIC_URL: "https://sgs.asterwyx.top"
+    volumes:
+      - sgs-data:/data
+    restart: unless-stopped
+
+volumes:
+  sgs-data:

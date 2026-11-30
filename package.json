@@ -1,0 +1,26 @@
+{
+  "name": "sanguosha-lan",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "局域网多人三国杀（标准包身份场，5-8 人）",
+  "scripts": {
+    "start": "tsx src/server/index.ts",
+    "dev": "npm run build:client && tsx watch src/server/index.ts",
+    "build:client": "esbuild src/client/main.ts --bundle --outfile=public/bundle.js --format=iife --target=es2020 --sourcemap",
+    "typecheck": "tsc --noEmit",
+    "sim": "tsx tests/sim.ts"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "tsx": "^4.19.2",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.5.13",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2"
+  }
+}

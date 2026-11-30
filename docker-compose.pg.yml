@@ -1,0 +1,33 @@
+services:
+  sanguosha:
+    build: .
+    image: sanguosha-lan:latest
+    container_name: sanguosha
+    ports:
+      - "3100:3100"
+    environment:
+      PORT: "3100"
+      DATABASE_URL: "postgres://sgs:sgs@sgs-db:5432/sgs"
+      # PUBLIC_URL: "https://sgs.asterwyx.top"
+    depends_on:
+      - sgs-db
+    restart: unless-stopped
+
+  sgs-db:
+    image: postgres:16-alpine
+    container_name: sanguosha-db
+    environment:
+      POSTGRES_USER: sgs
+      POSTGRES_PASSWORD: sgs
+      POSTGRES_DB: sgs
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sgs -d sgs"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  pg-data:

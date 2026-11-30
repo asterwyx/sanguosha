@@ -1,0 +1,70 @@
+# 三国杀服务在集群中的入口：把 sgs.asterwyx.top 反向代理到宿主机上运行的
+# `npm start`（默认 10.20.50.220:3100）。
+#
+# 若以后改成在集群内部署 Pod，删掉 EndpointSlice，给 Service 加上 selector 即可。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sgs
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sanguosha
+  namespace: sgs
+  labels:
+    app: sanguosha
+spec:
+  # 不使用 selector：后端地址由下面的 EndpointSlice 手动指定
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+      targetPort: 3100
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: sanguosha
+  namespace: sgs
+  labels:
+    app: sanguosha
+    kubernetes.io/service-name: sanguosha
+addressType: IPv4
+ports:
+  - name: http
+    protocol: TCP
+    port: 3100
+endpoints:
+  # 宿主机（k3s 单节点）内网地址，三国杀服务监听 0.0.0.0:3100
+  - addresses:
+      - 10.20.50.220
+    conditions:
+      ready: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sanguosha
+  namespace: sgs
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-cloudflare
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: sgs.asterwyx.top
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sanguosha
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - sgs.asterwyx.top
+      secretName: sgs-asterwyx-top-tls
