@@ -20,16 +20,19 @@ const MIME: Record<string, string> = {
   '.map': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
 };
 
 const server = http.createServer((req, res) => {
   const url = req.url ?? '/';
   const pathname = decodeURIComponent(url.split('?')[0]) || '/';
   if (pathname === '/' || pathname === '/index.html') {
-    serve(path.join(publicDir, 'index.html'), res);
+    serve(path.join(publicDir, 'index.html'), req, res);
     return;
   }
   if (pathname === '/healthz') {
@@ -43,20 +46,40 @@ const server = http.createServer((req, res) => {
     res.end('forbidden');
     return;
   }
-  serve(file, res);
+  serve(file, req, res);
 });
 
-function serve(file: string, res: http.ServerResponse): void {
+function serve(file: string, req: http.IncomingMessage, res: http.ServerResponse): void {
   fs.readFile(file, (err, data) => {
     if (err) {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
       res.end('not found');
       return;
     }
-    res.writeHead(200, {
+    const headers: http.OutgoingHttpHeaders = {
       'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
       'cache-control': 'no-cache',
-    });
+      'accept-ranges': 'bytes',
+    };
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (range) {
+      const suffixLength = !range[1] && range[2] ? Number(range[2]) : 0;
+      const start = suffixLength ? Math.max(0, data.length - suffixLength) : range[1] ? Number(range[1]) : 0;
+      const end = suffixLength || !range[2] ? data.length - 1 : Math.min(Number(range[2]), data.length - 1);
+      if (start > end || start >= data.length) {
+        res.writeHead(416, { ...headers, 'content-range': `bytes */${data.length}` });
+        res.end();
+        return;
+      }
+      res.writeHead(206, {
+        ...headers,
+        'content-range': `bytes ${start}-${end}/${data.length}`,
+        'content-length': end - start + 1,
+      });
+      res.end(data.subarray(start, end + 1));
+      return;
+    }
+    res.writeHead(200, { ...headers, 'content-length': data.length });
     res.end(data);
   });
 }

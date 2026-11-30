@@ -33,6 +33,70 @@
     return `${SUIT_LABEL[card.suit]}${rankLabel(card.rank)}${card.name}`;
   }
 
+  // src/client/audio.ts
+  var SOUND_NAMES = ["click", "card", "draw", "slash", "dodge", "damage", "heal", "skill", "turn", "death"];
+  var clips = /* @__PURE__ */ new Map();
+  var enabled = localStorage.getItem("sgs.sound") !== "off";
+  var savedVolume = localStorage.getItem("sgs.volume");
+  var parsedVolume = savedVolume === null ? 0.75 : Number(savedVolume);
+  var volume = Number.isFinite(parsedVolume) ? Math.min(1, Math.max(0, parsedVolume)) : 0.75;
+  function isSoundEnabled() {
+    return enabled;
+  }
+  function soundVolume() {
+    return volume;
+  }
+  function setSoundEnabled(value) {
+    enabled = value;
+    localStorage.setItem("sgs.sound", value ? "on" : "off");
+    if (!value) {
+      for (const clip of clips.values()) clip.pause();
+    }
+  }
+  function setSoundVolume(value) {
+    volume = Math.min(1, Math.max(0, value));
+    localStorage.setItem("sgs.volume", String(volume));
+  }
+  function createClip(name) {
+    const clip = new Audio(`./assets/audio/${name}.mp3`);
+    clip.preload = "auto";
+    clip.addEventListener("error", () => {
+      if (clip.dataset.fallback === "1") return;
+      clip.dataset.fallback = "1";
+      clip.src = `./assets/audio/${name}.wav`;
+      clip.load();
+      if (enabled && volume > 0) {
+        clip.volume = volume;
+        void clip.play().catch(() => {
+        });
+      }
+    });
+    return clip;
+  }
+  function clipFor(name) {
+    let clip = clips.get(name);
+    if (!clip) {
+      clip = createClip(name);
+      clips.set(name, clip);
+    }
+    return clip;
+  }
+  function primeAudio() {
+    if (!enabled || volume === 0) return;
+    for (const name of SOUND_NAMES) clipFor(name);
+  }
+  function playSound(name) {
+    if (!enabled || volume === 0) return;
+    const clip = clipFor(name);
+    clip.volume = volume;
+    try {
+      clip.currentTime = 0;
+    } catch {
+    }
+    void clip.play().catch(() => {
+    });
+  }
+
   // src/client/main.ts
   var $ = (sel) => document.querySelector(sel);
   function h(tag, props = {}, ...children) {
@@ -398,12 +462,14 @@
     switch (ev.t) {
       case "turn": {
         const ms = 1600;
+        playSound("turn");
         ringSeat(ev.playerId, "gold", ms);
         showStage(`<div class="stage-turn">${esc(name)} \u7684\u56DE\u5408</div>`, ms);
         return ms;
       }
       case "play": {
         const ms = 2200;
+        playSound(ev.name === "\u6740" ? "slash" : "card");
         ringSeat(ev.playerId, "gold", ms);
         for (const t of ev.targets) {
           if (t === ev.playerId) continue;
@@ -423,6 +489,7 @@
       }
       case "respond": {
         const ms = 1500;
+        playSound(ev.name === "\u6740" ? "slash" : ev.name === "\u95EA" ? "dodge" : "card");
         ringSeat(ev.playerId, "gold", ms);
         const card = ev.card ? bigCard(ev.card) : "";
         showStage(
@@ -434,6 +501,7 @@
       }
       case "judge": {
         const ms = 2100;
+        playSound("card");
         ringSeat(ev.playerId, "gold", ms);
         const card = ev.card ? bigCard(ev.card) : "";
         showStage(
@@ -444,6 +512,7 @@
       }
       case "damage": {
         const ms = 1400;
+        playSound("damage");
         ringSeat(ev.playerId, "red", ms);
         floatOn(ev.playerId, `-${ev.amount}`, "dmg");
         applyHpPreview(ev.playerId, ev.hp, maxHp);
@@ -455,6 +524,7 @@
       }
       case "heal": {
         const ms = 1300;
+        playSound("heal");
         ringSeat(ev.playerId, "green", ms);
         floatOn(ev.playerId, `+${ev.amount}`, "heal");
         applyHpPreview(ev.playerId, ev.hp, maxHp);
@@ -468,6 +538,7 @@
       }
       case "draw": {
         const ms = 800;
+        playSound("draw");
         ringSeat(ev.playerId, "gold", ms);
         floatOn(ev.playerId, `+${ev.count} \u5F20`, "draw");
         showStage(
@@ -480,6 +551,7 @@
       }
       case "skill": {
         const ms = 1400;
+        playSound("skill");
         ringSeat(ev.playerId, "gold", ms);
         showStage(
           `<div class="stage-inner"><div class="stage-text">${esc(name)} \u53D1\u52A8 <b>\u3010${esc(ev.name)}\u3011</b></div></div>`,
@@ -489,6 +561,7 @@
       }
       case "dying": {
         const ms = 2e3;
+        playSound("damage");
         ringSeat(ev.playerId, "red", ms);
         floatOn(ev.playerId, "\u6FD2\u6B7B!", "dying");
         showStage(
@@ -499,12 +572,14 @@
       }
       case "death": {
         const ms = 2e3;
+        playSound("death");
         ringSeat(ev.playerId, "gray", ms);
         showStage(`<div class="stage-turn" style="color:#c9b48c">${esc(name)} \u9635\u4EA1</div>`, ms);
         return ms;
       }
       case "equip": {
         const ms = 1700;
+        playSound("card");
         ringSeat(ev.playerId, "gold", ms);
         showStage(
           `<div class="stage-inner">${bigCard(ev.card)}<div class="stage-text">${esc(name)} \u88C5\u5907 <b>\u3010${esc(
@@ -517,6 +592,7 @@
       }
       case "discard": {
         const ms = 2e3;
+        playSound("card");
         ringSeat(ev.playerId, "gold", ms);
         const cards = ev.cards.slice(0, 4).map((c) => midCard(c)).join("");
         showStage(
@@ -529,6 +605,7 @@
       }
       case "gain": {
         const ms = 1700;
+        playSound("draw");
         ringSeat(ev.playerId, "gold", ms);
         const card = ev.card ? bigCard(ev.card) : "";
         showStage(
@@ -999,25 +1076,35 @@
     const hp = hpOf(p);
     const ident = p.identity ? IDENTITY_LABEL[p.identity] : "?";
     el.append(
+      h("img", {
+        className: "seat-portrait",
+        src: `./assets/art/hero-${p.kingdom}.webp`,
+        alt: "",
+        draggable: false
+      }),
       h(
         "div",
-        { className: "seat-head" },
-        h("span", { className: `kingdom ${p.kingdom}`, textContent: KINGDOM_LABEL[p.kingdom] }),
-        h("span", { className: "seat-name", textContent: p.name }),
-        h("span", { className: `chip ${p.identity ? IDENTITY_CLASS[p.identity] : ""}`, textContent: ident })
-      ),
-      h("div", { className: "seat-hero", textContent: `${hero}${p.alive ? "" : " \xB7 \u9635\u4EA1"}` }),
-      h(
-        "div",
-        { className: "seat-hp" },
-        ...Array.from({ length: Math.max(hp.max, 0) }, (_, i) => h("span", { className: `hp-dot ${i < hp.hp ? "on" : ""}` })),
-        h("span", { className: "hp-num", textContent: `${Math.max(0, hp.hp)}/${hp.max}` })
-      ),
-      h(
-        "div",
-        { className: "seat-cards" },
-        h("span", { className: "handcount", textContent: `\u624B\u724C ${p.handCount}` }),
-        !p.connected ? h("span", { className: "offline", textContent: "\u6389\u7EBF" }) : null
+        { className: "seat-content" },
+        h(
+          "div",
+          { className: "seat-head" },
+          h("span", { className: `kingdom ${p.kingdom}`, textContent: KINGDOM_LABEL[p.kingdom] }),
+          h("span", { className: "seat-name", textContent: p.name }),
+          h("span", { className: `chip ${p.identity ? IDENTITY_CLASS[p.identity] : ""}`, textContent: ident })
+        ),
+        h("div", { className: "seat-hero", textContent: `${hero}${p.alive ? "" : " \xB7 \u9635\u4EA1"}` }),
+        h(
+          "div",
+          { className: "seat-hp" },
+          ...Array.from({ length: Math.max(hp.max, 0) }, (_, i) => h("span", { className: `hp-dot ${i < hp.hp ? "on" : ""}` })),
+          h("span", { className: "hp-num", textContent: `${Math.max(0, hp.hp)}/${hp.max}` })
+        ),
+        h(
+          "div",
+          { className: "seat-cards" },
+          h("span", { className: "handcount", textContent: `\u624B\u724C ${p.handCount}` }),
+          !p.connected ? h("span", { className: "offline", textContent: "\u6389\u7EBF" }) : null
+        )
       )
     );
     const equips = Object.entries(p.equips).filter(([, c]) => !!c);
@@ -1059,7 +1146,12 @@
       h(
         "div",
         { className: "center-piles" },
-        h("span", { className: "pile", textContent: `\u724C\u5806 ${view.deckCount}` }),
+        h(
+          "span",
+          { className: "pile draw-pile" },
+          h("img", { src: "./assets/art/card-back.webp", alt: "", draggable: false }),
+          `\u724C\u5806 ${view.deckCount}`
+        ),
         h("span", { className: "pile", textContent: `\u5F03\u724C ${view.discardCount}` })
       )
     );
@@ -1074,6 +1166,12 @@
     info.dataset.pid = me.id;
     const hp = hpOf(me);
     info.append(
+      h("img", {
+        className: "my-portrait",
+        src: `./assets/art/hero-${me.kingdom}.webp`,
+        alt: me.heroName ?? "",
+        draggable: false
+      }),
       h("div", { className: "my-name", textContent: `${me.name}${me.identity ? ` \xB7 ${IDENTITY_LABEL[me.identity]}` : ""}` }),
       h("div", { className: "my-sub", textContent: `${me.heroName ?? ""}\uFF08${KINGDOM_LABEL[me.kingdom]}\uFF09` }),
       h(
@@ -1516,6 +1614,27 @@
     ov.innerHTML = "";
     const box = h("div", { className: "overlay-box settings-box" });
     const nameInput = h("input", { maxLength: 16, value: profile.name });
+    const soundToggle = h("input", {
+      type: "checkbox",
+      checked: isSoundEnabled(),
+      onchange: (event) => {
+        const checked = event.currentTarget.checked;
+        setSoundEnabled(checked);
+        if (checked) playSound("click");
+      }
+    });
+    const volumeInput = h("input", {
+      className: "volume-input",
+      type: "range",
+      min: 0,
+      max: 100,
+      step: 5,
+      value: Math.round(soundVolume() * 100),
+      oninput: (event) => {
+        setSoundVolume(Number(event.currentTarget.value) / 100);
+      },
+      onchange: () => playSound("click")
+    });
     const err = h("div", { className: "err" });
     const save = () => {
       const name = nameInput.value.trim();
@@ -1567,6 +1686,24 @@
         textContent: "\u5173\u95ED\u540E\u4E0D\u518D\u663E\u793A\u5012\u8BA1\u65F6\uFF0C\u8F6E\u5230\u4F60\u64CD\u4F5C\u65F6\u4E5F\u4E0D\u4F1A\u56E0\u8D85\u65F6\u88AB\u81EA\u52A8\u8DF3\u8FC7\u3002"
       }),
       h("div", { className: "field" }, h("label", { textContent: "\u5C55\u793A\u540D\u5B57" }), nameInput),
+      h("div", { className: "settings-sep" }),
+      h(
+        "div",
+        { className: "settings-row" },
+        h("span", { className: "settings-label", textContent: "\u6E38\u620F\u97F3\u6548" }),
+        h("label", { className: "sound-toggle" }, soundToggle, "\u51FA\u724C\u3001\u4F24\u5BB3\u4E0E\u56DE\u5408\u63D0\u793A"),
+        h("button", {
+          className: "btn small ghost",
+          textContent: "\u8BD5\u542C",
+          onclick: () => playSound("skill")
+        })
+      ),
+      h(
+        "div",
+        { className: "settings-row" },
+        h("span", { className: "settings-label", textContent: "\u97F3\u91CF" }),
+        volumeInput
+      ),
       err,
       h(
         "div",
@@ -1703,6 +1840,15 @@
     card.append(
       h(
         "div",
+        { className: `hero-art ${hero.kingdom}` },
+        h("img", {
+          src: `./assets/art/hero-${hero.kingdom}.webp`,
+          alt: `${KINGDOM_LABEL[hero.kingdom]}\u52BF\u529B\u6B66\u5C06`,
+          draggable: false
+        })
+      ),
+      h(
+        "div",
         { className: "hero-name" },
         h("span", { className: `kingdom ${hero.kingdom}`, textContent: KINGDOM_LABEL[hero.kingdom] }),
         hero.name
@@ -1721,6 +1867,7 @@
     if (size === "small") cls.push("small");
     const node = h("button", { className: cls.join(" "), title: CARD_TEXT[card.name] ?? "" });
     node.append(
+      h("span", { className: "card-watermark", textContent: card.type === "equip" ? "\u5668" : card.type === "basic" ? "\u6B66" : "\u7B56" }),
       h("span", { className: "suit", textContent: SUIT_LABEL[card.suit] }),
       h("span", { className: "rank", textContent: rankLabel(card.rank) }),
       h("span", { className: "cname", textContent: card.name }),
@@ -1733,6 +1880,8 @@
     (e) => {
       const btn = e.target?.closest("button");
       if (!btn || btn.disabled) return;
+      primeAudio();
+      playSound("click");
       btn.classList.add("pressed");
       window.setTimeout(() => btn.classList.remove("pressed"), 160);
     },

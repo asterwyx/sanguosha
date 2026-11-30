@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="250" viewBox="0 0 180 250">
+  <defs>
+    <filter id="noise"><feTurbulence baseFrequency=".48" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".16"/></feComponentTransfer><feBlend in="SourceGraphic" mode="multiply"/></filter>
+    <pattern id="fiber" width="28" height="28" patternUnits="userSpaceOnUse"><path d="m3 8 9-2m4 16 8-3M7 26l3-6" stroke="#a89870" stroke-width=".45" opacity=".28"/></pattern>
+  </defs>
+  <path fill="#eee4c9" d="M0 0h180v250H0z"/>
+  <path fill="url(#fiber)" filter="url(#noise)" d="M0 0h180v250H0z"/>
+  <g fill="none" stroke="#ad9866"><path d="M6 34V6h28m112 0h28v28M6 216v28h28m112 0h28v-28" stroke-width="2"/><path d="M10 35V10h24m112 0h24v25M10 215v25h24m112 0h24v-25" stroke-width=".5"/></g>
+  <g fill="none" stroke="#b3a070" opacity=".12"><path d="M33 183q54-25 111 0M36 190q51-24 105 0M41 197q46-23 95 0"/><path d="m58 179 12-12 8 8 15-19 19 21 10-9 13 14"/></g>
+</svg>
