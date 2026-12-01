@@ -33,8 +33,197 @@
     return `${SUIT_LABEL[card.suit]}${rankLabel(card.rank)}${card.name}`;
   }
 
+  // src/shared/cards.ts
+  var B = "basic";
+  var T = "trick";
+  var D = "delayed";
+  var E = "equip";
+  var W = (name, suit, rank, range) => ({ name, suit, rank, type: E, slot: "weapon", range });
+  var A = (name, suit, rank) => ({ name, suit, rank, type: E, slot: "armor" });
+  var H = (name, suit, rank, slot) => ({ name, suit, rank, type: E, slot });
+  var CARD_DEFS = [
+    // ── 基本牌 53 ──────────────────────────────────────────────
+    // 杀 30
+    { name: "\u6740", suit: "spade", rank: 7, type: B },
+    { name: "\u6740", suit: "spade", rank: 8, type: B },
+    { name: "\u6740", suit: "spade", rank: 9, type: B },
+    { name: "\u6740", suit: "spade", rank: 10, type: B },
+    { name: "\u6740", suit: "spade", rank: 10, type: B },
+    { name: "\u6740", suit: "spade", rank: 11, type: B },
+    { name: "\u6740", suit: "spade", rank: 11, type: B },
+    { name: "\u6740", suit: "club", rank: 2, type: B },
+    { name: "\u6740", suit: "club", rank: 3, type: B },
+    { name: "\u6740", suit: "club", rank: 4, type: B },
+    { name: "\u6740", suit: "club", rank: 5, type: B },
+    { name: "\u6740", suit: "club", rank: 6, type: B },
+    { name: "\u6740", suit: "club", rank: 7, type: B },
+    { name: "\u6740", suit: "club", rank: 8, type: B },
+    { name: "\u6740", suit: "club", rank: 8, type: B },
+    { name: "\u6740", suit: "club", rank: 9, type: B },
+    { name: "\u6740", suit: "club", rank: 9, type: B },
+    { name: "\u6740", suit: "club", rank: 10, type: B },
+    { name: "\u6740", suit: "club", rank: 10, type: B },
+    { name: "\u6740", suit: "club", rank: 11, type: B },
+    { name: "\u6740", suit: "club", rank: 11, type: B },
+    { name: "\u6740", suit: "heart", rank: 10, type: B },
+    { name: "\u6740", suit: "heart", rank: 10, type: B },
+    { name: "\u6740", suit: "heart", rank: 11, type: B },
+    { name: "\u6740", suit: "diamond", rank: 6, type: B },
+    { name: "\u6740", suit: "diamond", rank: 7, type: B },
+    { name: "\u6740", suit: "diamond", rank: 8, type: B },
+    { name: "\u6740", suit: "diamond", rank: 9, type: B },
+    { name: "\u6740", suit: "diamond", rank: 10, type: B },
+    { name: "\u6740", suit: "diamond", rank: 11, type: B },
+    // 闪 15
+    { name: "\u95EA", suit: "diamond", rank: 2, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 2, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 3, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 4, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 5, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 6, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 7, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 8, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 9, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 10, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 11, type: B },
+    { name: "\u95EA", suit: "diamond", rank: 11, type: B },
+    { name: "\u95EA", suit: "heart", rank: 2, type: B },
+    { name: "\u95EA", suit: "heart", rank: 2, type: B },
+    { name: "\u95EA", suit: "heart", rank: 13, type: B },
+    // 桃 8
+    { name: "\u6843", suit: "heart", rank: 3, type: B },
+    { name: "\u6843", suit: "heart", rank: 4, type: B },
+    { name: "\u6843", suit: "heart", rank: 5, type: B },
+    { name: "\u6843", suit: "heart", rank: 6, type: B },
+    { name: "\u6843", suit: "heart", rank: 7, type: B },
+    { name: "\u6843", suit: "heart", rank: 8, type: B },
+    { name: "\u6843", suit: "heart", rank: 9, type: B },
+    { name: "\u6843", suit: "heart", rank: 12, type: B },
+    // ── 锦囊牌 36 ──────────────────────────────────────────────
+    { name: "\u51B3\u6597", suit: "spade", rank: 1, type: T },
+    { name: "\u51B3\u6597", suit: "club", rank: 1, type: T },
+    { name: "\u51B3\u6597", suit: "diamond", rank: 1, type: T },
+    { name: "\u8FC7\u6CB3\u62C6\u6865", suit: "spade", rank: 3, type: T },
+    { name: "\u8FC7\u6CB3\u62C6\u6865", suit: "spade", rank: 4, type: T },
+    { name: "\u8FC7\u6CB3\u62C6\u6865", suit: "spade", rank: 12, type: T },
+    { name: "\u8FC7\u6CB3\u62C6\u6865", suit: "club", rank: 3, type: T },
+    { name: "\u8FC7\u6CB3\u62C6\u6865", suit: "club", rank: 4, type: T },
+    { name: "\u8FC7\u6CB3\u62C6\u6865", suit: "heart", rank: 12, type: T },
+    { name: "\u987A\u624B\u7275\u7F8A", suit: "spade", rank: 3, type: T },
+    { name: "\u987A\u624B\u7275\u7F8A", suit: "spade", rank: 4, type: T },
+    { name: "\u987A\u624B\u7275\u7F8A", suit: "spade", rank: 11, type: T },
+    { name: "\u987A\u624B\u7275\u7F8A", suit: "diamond", rank: 3, type: T },
+    { name: "\u987A\u624B\u7275\u7F8A", suit: "diamond", rank: 4, type: T },
+    { name: "\u4E07\u7BAD\u9F50\u53D1", suit: "heart", rank: 1, type: T },
+    { name: "\u5357\u86EE\u5165\u4FB5", suit: "spade", rank: 7, type: T },
+    { name: "\u5357\u86EE\u5165\u4FB5", suit: "spade", rank: 13, type: T },
+    { name: "\u5357\u86EE\u5165\u4FB5", suit: "club", rank: 7, type: T },
+    { name: "\u6843\u56ED\u7ED3\u4E49", suit: "heart", rank: 1, type: T },
+    { name: "\u4E94\u8C37\u4E30\u767B", suit: "heart", rank: 3, type: T },
+    { name: "\u4E94\u8C37\u4E30\u767B", suit: "heart", rank: 4, type: T },
+    { name: "\u65E0\u4E2D\u751F\u6709", suit: "heart", rank: 7, type: T },
+    { name: "\u65E0\u4E2D\u751F\u6709", suit: "heart", rank: 8, type: T },
+    { name: "\u65E0\u4E2D\u751F\u6709", suit: "heart", rank: 9, type: T },
+    { name: "\u65E0\u4E2D\u751F\u6709", suit: "heart", rank: 11, type: T },
+    { name: "\u501F\u5200\u6740\u4EBA", suit: "club", rank: 12, type: T },
+    { name: "\u501F\u5200\u6740\u4EBA", suit: "club", rank: 13, type: T },
+    { name: "\u65E0\u61C8\u53EF\u51FB", suit: "spade", rank: 11, type: T },
+    { name: "\u65E0\u61C8\u53EF\u51FB", suit: "spade", rank: 12, type: T },
+    { name: "\u65E0\u61C8\u53EF\u51FB", suit: "club", rank: 1, type: T },
+    { name: "\u65E0\u61C8\u53EF\u51FB", suit: "diamond", rank: 12, type: T },
+    { name: "\u95EA\u7535", suit: "spade", rank: 1, type: D },
+    { name: "\u95EA\u7535", suit: "heart", rank: 12, type: D },
+    { name: "\u4E50\u4E0D\u601D\u8700", suit: "spade", rank: 6, type: D },
+    { name: "\u4E50\u4E0D\u601D\u8700", suit: "club", rank: 6, type: D },
+    { name: "\u4E50\u4E0D\u601D\u8700", suit: "heart", rank: 6, type: D },
+    // ── 装备牌 19 ──────────────────────────────────────────────
+    W("\u8BF8\u845B\u8FDE\u5F29", "club", 1, 1),
+    W("\u8BF8\u845B\u8FDE\u5F29", "diamond", 1, 1),
+    W("\u5BD2\u51B0\u5251", "spade", 2, 2),
+    W("\u9752\u91ED\u5251", "spade", 6, 2),
+    W("\u96CC\u96C4\u53CC\u80A1\u5251", "spade", 2, 2),
+    W("\u9752\u9F99\u5043\u6708\u5200", "spade", 5, 3),
+    W("\u4E08\u516B\u86C7\u77DB", "spade", 12, 3),
+    W("\u8D2F\u77F3\u65A7", "diamond", 5, 3),
+    W("\u65B9\u5929\u753B\u621F", "diamond", 12, 4),
+    W("\u9E92\u9E9F\u5F13", "heart", 5, 5),
+    A("\u516B\u5366\u9635", "spade", 2),
+    A("\u516B\u5366\u9635", "club", 2),
+    A("\u4EC1\u738B\u76FE", "club", 2),
+    H("\u7684\u5362", "club", 5, "horsePlus"),
+    H("\u7EDD\u5F71", "spade", 5, "horsePlus"),
+    H("\u722A\u9EC4\u98DE\u7535", "heart", 13, "horsePlus"),
+    H("\u8D64\u5154", "heart", 5, "horseMinus"),
+    H("\u5927\u5B9B", "spade", 13, "horseMinus"),
+    H("\u7D2B\u9A8D", "diamond", 13, "horseMinus")
+  ];
+  var CARD_TEXT = {
+    \u6740: "\u51FA\u724C\u9636\u6BB5\u5BF9\u653B\u51FB\u8303\u56F4\u5185\u4E00\u540D\u89D2\u8272\u4F7F\u7528\uFF0C\u76EE\u6807\u9700\u6253\u51FA\u95EA\uFF0C\u5426\u5219\u53D7\u5230 1 \u70B9\u4F24\u5BB3\u3002\u6BCF\u56DE\u5408\u9650\u4E00\u6B21\u3002",
+    \u95EA: "\u54CD\u5E94\u6740\u6216\u4E07\u7BAD\u9F50\u53D1\u65F6\u6253\u51FA\uFF0C\u62B5\u6D88\u6548\u679C\u3002",
+    \u6843: "\u51FA\u724C\u9636\u6BB5\u5BF9\u81EA\u5DF1\u4F7F\u7528\u56DE\u590D 1 \u70B9\u4F53\u529B\uFF1B\u4ED6\u4EBA\u6FD2\u6B7B\u65F6\u53EF\u5BF9\u5176\u4F7F\u7528\u3002",
+    \u51B3\u6597: "\u6307\u5B9A\u4E00\u540D\u5176\u4ED6\u89D2\u8272\uFF0C\u53CC\u65B9\u8F6E\u6D41\u6253\u51FA\u6740\uFF0C\u5148\u4E0D\u51FA\u6740\u8005\u53D7\u5230\u5BF9\u65B9 1 \u70B9\u4F24\u5BB3\u3002",
+    \u8FC7\u6CB3\u62C6\u6865: "\u5F03\u7F6E\u4E00\u540D\u5176\u4ED6\u89D2\u8272\u533A\u57DF\u91CC\u7684\u4E00\u5F20\u724C\u3002",
+    \u987A\u624B\u7275\u7F8A: "\u83B7\u5F97\u8DDD\u79BB 1 \u4EE5\u5185\u4E00\u540D\u5176\u4ED6\u89D2\u8272\u533A\u57DF\u91CC\u7684\u4E00\u5F20\u724C\u3002",
+    \u4E07\u7BAD\u9F50\u53D1: "\u6240\u6709\u5176\u4ED6\u89D2\u8272\u9700\u6253\u51FA\u95EA\uFF0C\u5426\u5219\u53D7\u5230 1 \u70B9\u4F24\u5BB3\u3002",
+    \u5357\u86EE\u5165\u4FB5: "\u6240\u6709\u5176\u4ED6\u89D2\u8272\u9700\u6253\u51FA\u6740\uFF0C\u5426\u5219\u53D7\u5230 1 \u70B9\u4F24\u5BB3\u3002",
+    \u6843\u56ED\u7ED3\u4E49: "\u6240\u6709\u89D2\u8272\u56DE\u590D 1 \u70B9\u4F53\u529B\u3002",
+    \u4E94\u8C37\u4E30\u767B: "\u4EAE\u51FA\u7B49\u540C\u5B58\u6D3B\u4EBA\u6570\u7684\u724C\uFF0C\u7531\u4F7F\u7528\u8005\u5F00\u59CB\u4F9D\u6B21\u9009\u4E00\u5F20\u83B7\u5F97\u3002",
+    \u65E0\u4E2D\u751F\u6709: "\u6478\u4E24\u5F20\u724C\u3002",
+    \u501F\u5200\u6740\u4EBA: "\u4EE4\u6709\u6B66\u5668\u7684\u89D2\u8272\u5BF9\u5176\u653B\u51FB\u8303\u56F4\u5185\u53E6\u4E00\u540D\u89D2\u8272\u4F7F\u7528\u6740\uFF0C\u5426\u5219\u4EA4\u51FA\u6B66\u5668\u3002",
+    \u65E0\u61C8\u53EF\u51FB: "\u62B5\u6D88\u4E00\u5F20\u9526\u56CA\u724C\u7684\u6548\u679C\uFF0C\u6216\u62B5\u6D88\u53E6\u4E00\u5F20\u65E0\u61C8\u53EF\u51FB\u3002",
+    \u95EA\u7535: "\u5224\u5B9A\uFF1A\u82E5\u4E3A\u9ED1\u6843 2~9\uFF0C\u53D7\u5230 3 \u70B9\u96F7\u7535\u4F24\u5BB3\uFF1B\u5426\u5219\u79FB\u52A8\u5230\u4E0B\u5BB6\u5224\u5B9A\u533A\u3002",
+    \u4E50\u4E0D\u601D\u8700: "\u5224\u5B9A\uFF1A\u82E5\u4E0D\u4E3A\u7EA2\u6843\uFF0C\u8DF3\u8FC7\u51FA\u724C\u9636\u6BB5\u3002",
+    \u8BF8\u845B\u8FDE\u5F29: "\u653B\u51FB\u8303\u56F4 1\u3002\u51FA\u724C\u9636\u6BB5\u4F7F\u7528\u6740\u65E0\u6B21\u6570\u9650\u5236\u3002",
+    \u5BD2\u51B0\u5251: "\u653B\u51FB\u8303\u56F4 2\u3002\u4F60\u7684\u6740\u9020\u6210\u4F24\u5BB3\u65F6\uFF0C\u53EF\u9632\u6B62\u4F24\u5BB3\u5E76\u5F03\u7F6E\u76EE\u6807\u4E24\u5F20\u724C\u3002",
+    \u9752\u91ED\u5251: "\u653B\u51FB\u8303\u56F4 2\u3002\u4F60\u7684\u6740\u65E0\u89C6\u76EE\u6807\u9632\u5177\u3002",
+    \u96CC\u96C4\u53CC\u80A1\u5251: "\u653B\u51FB\u8303\u56F4 2\u3002\u4F60\u7684\u6740\u6307\u5B9A\u5F02\u6027\u76EE\u6807\u65F6\uFF0C\u5176\u9700\u5F03\u4E00\u5F20\u624B\u724C\uFF0C\u5426\u5219\u4F60\u6478\u4E00\u5F20\u724C\u3002",
+    \u9752\u9F99\u5043\u6708\u5200: "\u653B\u51FB\u8303\u56F4 3\u3002\u4F60\u7684\u6740\u88AB\u95EA\u62B5\u6D88\u540E\uFF0C\u53EF\u518D\u4F7F\u7528\u4E00\u5F20\u6740\u3002",
+    \u4E08\u516B\u86C7\u77DB: "\u653B\u51FB\u8303\u56F4 3\u3002\u4F60\u53EF\u4EE5\u5C06\u4E24\u5F20\u624B\u724C\u5F53\u6740\u4F7F\u7528\u6216\u6253\u51FA\u3002",
+    \u8D2F\u77F3\u65A7: "\u653B\u51FB\u8303\u56F4 3\u3002\u4F60\u7684\u6740\u88AB\u95EA\u62B5\u6D88\u540E\uFF0C\u53EF\u5F03\u4E24\u5F20\u724C\u4EE4\u5176\u4ECD\u7136\u751F\u6548\u3002",
+    \u65B9\u5929\u753B\u621F: "\u653B\u51FB\u8303\u56F4 4\u3002\u4F60\u4F7F\u7528\u7684\u6740\u82E5\u4E3A\u6700\u540E\u4E00\u5F20\u624B\u724C\uFF0C\u53EF\u989D\u5916\u6307\u5B9A\u81F3\u591A\u4E24\u4E2A\u76EE\u6807\u3002",
+    \u9E92\u9E9F\u5F13: "\u653B\u51FB\u8303\u56F4 5\u3002\u4F60\u7684\u6740\u9020\u6210\u4F24\u5BB3\u65F6\uFF0C\u53EF\u5F03\u7F6E\u76EE\u6807\u7684\u4E00\u5339\u5750\u9A91\u3002",
+    \u516B\u5366\u9635: "\u9700\u8981\u4F7F\u7528\u95EA\u65F6\u53EF\u5224\u5B9A\uFF0C\u82E5\u4E3A\u7EA2\u8272\u5219\u89C6\u4E3A\u6253\u51FA\u95EA\u3002",
+    \u4EC1\u738B\u76FE: "\u9ED1\u8272\u6740\u5BF9\u4F60\u65E0\u6548\u3002",
+    \u7684\u5362: "\u5176\u4ED6\u89D2\u8272\u8BA1\u7B97\u4E0E\u4F60\u7684\u8DDD\u79BB +1\u3002",
+    \u7EDD\u5F71: "\u5176\u4ED6\u89D2\u8272\u8BA1\u7B97\u4E0E\u4F60\u7684\u8DDD\u79BB +1\u3002",
+    \u722A\u9EC4\u98DE\u7535: "\u5176\u4ED6\u89D2\u8272\u8BA1\u7B97\u4E0E\u4F60\u7684\u8DDD\u79BB +1\u3002",
+    \u8D64\u5154: "\u4F60\u8BA1\u7B97\u4E0E\u5176\u4ED6\u89D2\u8272\u7684\u8DDD\u79BB -1\u3002",
+    \u5927\u5B9B: "\u4F60\u8BA1\u7B97\u4E0E\u5176\u4ED6\u89D2\u8272\u7684\u8DDD\u79BB -1\u3002",
+    \u7D2B\u9A8D: "\u4F60\u8BA1\u7B97\u4E0E\u5176\u4ED6\u89D2\u8272\u7684\u8DDD\u79BB -1\u3002"
+  };
+  var DECK_SIZE = CARD_DEFS.length;
+
   // src/client/audio.ts
-  var SOUND_NAMES = ["click", "card", "draw", "slash", "dodge", "damage", "heal", "skill", "turn", "death"];
+  var SOUND_NAMES = [
+    "click",
+    "card",
+    "draw",
+    "slash",
+    "dodge",
+    "damage",
+    "heal",
+    "skill",
+    "turn",
+    "death",
+    "sha",
+    "shan",
+    "tao",
+    "duel",
+    "dismantle",
+    "steal",
+    "arrows",
+    "barbarians",
+    "oath",
+    "harvest",
+    "creation",
+    "nullify",
+    "lightning",
+    "indulgence",
+    "weapon",
+    "armor",
+    "horse",
+    "judge"
+  ];
   var clips = /* @__PURE__ */ new Map();
   var enabled = localStorage.getItem("sgs.sound") !== "off";
   var savedVolume = localStorage.getItem("sgs.volume");
@@ -123,8 +312,67 @@
   }
   var TYPE_LABEL = { basic: "\u57FA\u672C", trick: "\u9526\u56CA", delayed: "\u5EF6\u65F6", equip: "\u88C5\u5907" };
   var SLOT_PREFIX = { weapon: "\u6B66\u5668", armor: "\u9632\u5177", horsePlus: "+1\u9A6C", horseMinus: "-1\u9A6C" };
-  var CARD_TEXT = {};
   var IDENTITY_CLASS = { lord: "lord", loyalist: "loyal", rebel: "rebel", traitor: "traitor" };
+  var CARD_ART = {
+    \u6740: { src: "sha" },
+    \u95EA: { src: "shan" },
+    \u6843: { src: "tao" },
+    \u51B3\u6597: { src: "duel" },
+    \u8FC7\u6CB3\u62C6\u6865: { src: "bridge" },
+    \u987A\u624B\u7275\u7F8A: { src: "sheep" },
+    \u4E07\u7BAD\u9F50\u53D1: { src: "arrows" },
+    \u5357\u86EE\u5165\u4FB5: { src: "barbarians" },
+    \u6843\u56ED\u7ED3\u4E49: { src: "oath" },
+    \u4E94\u8C37\u4E30\u767B: { src: "harvest" },
+    \u65E0\u4E2D\u751F\u6709: { src: "creation" },
+    \u501F\u5200\u6740\u4EBA: { src: "duel", filter: "sepia(.35) hue-rotate(-18deg) saturate(.9)" },
+    \u65E0\u61C8\u53EF\u51FB: { src: "nullify" },
+    \u95EA\u7535: { src: "lightning" },
+    \u4E50\u4E0D\u601D\u8700: { src: "indulgence" },
+    \u8BF8\u845B\u8FDE\u5F29: { src: "bow" },
+    \u5BD2\u51B0\u5251: { src: "sword", filter: "hue-rotate(160deg) brightness(1.18) saturate(.75)" },
+    \u9752\u91ED\u5251: { src: "sword", filter: "hue-rotate(200deg) brightness(.9) saturate(1.15)" },
+    \u96CC\u96C4\u53CC\u80A1\u5251: { src: "sword", filter: "sepia(.3) hue-rotate(-25deg)" },
+    \u9752\u9F99\u5043\u6708\u5200: { src: "polearm" },
+    \u4E08\u516B\u86C7\u77DB: { src: "polearm", filter: "hue-rotate(35deg) saturate(.9)" },
+    \u8D2F\u77F3\u65A7: { src: "polearm", filter: "grayscale(.25) contrast(1.12)" },
+    \u65B9\u5929\u753B\u621F: { src: "polearm", filter: "hue-rotate(-20deg) brightness(1.08)" },
+    \u9E92\u9E9F\u5F13: { src: "bow", filter: "hue-rotate(25deg) saturate(1.1)" },
+    \u516B\u5366\u9635: { src: "armor", filter: "hue-rotate(45deg)" },
+    \u4EC1\u738B\u76FE: { src: "armor", filter: "hue-rotate(-45deg) saturate(1.15)" },
+    \u7684\u5362: { src: "horse-dark", filter: "grayscale(1) brightness(1.55) contrast(.9)" },
+    \u7EDD\u5F71: { src: "horse-dark" },
+    \u722A\u9EC4\u98DE\u7535: { src: "horse-red", filter: "hue-rotate(25deg) brightness(1.15) saturate(.9)" },
+    \u8D64\u5154: { src: "horse-red" },
+    \u5927\u5B9B: { src: "horse-dark", filter: "sepia(.35) brightness(1.12)" },
+    \u7D2B\u9A8D: { src: "horse-red", filter: "hue-rotate(265deg) saturate(.75) brightness(1.05)" }
+  };
+  var cardArtPrimed = false;
+  function primeCardArt() {
+    if (cardArtPrimed) return;
+    cardArtPrimed = true;
+    for (const art of Object.values(CARD_ART)) {
+      const img = new Image();
+      img.src = `./assets/art/cards/${art.src}.webp`;
+    }
+  }
+  var CARD_SOUND = {
+    \u6740: "sha",
+    \u95EA: "shan",
+    \u6843: "tao",
+    \u51B3\u6597: "duel",
+    \u8FC7\u6CB3\u62C6\u6865: "dismantle",
+    \u987A\u624B\u7275\u7F8A: "steal",
+    \u4E07\u7BAD\u9F50\u53D1: "arrows",
+    \u5357\u86EE\u5165\u4FB5: "barbarians",
+    \u6843\u56ED\u7ED3\u4E49: "oath",
+    \u4E94\u8C37\u4E30\u767B: "harvest",
+    \u65E0\u4E2D\u751F\u6709: "creation",
+    \u501F\u5200\u6740\u4EBA: "duel",
+    \u65E0\u61C8\u53EF\u51FB: "nullify",
+    \u95EA\u7535: "lightning",
+    \u4E50\u4E0D\u601D\u8700: "indulgence"
+  };
   var ws = null;
   var profile = null;
   var identityState = "pending";
@@ -459,6 +707,10 @@
     const name = playerName(ev.playerId);
     const p = ev.playerId ? view?.players.find((x) => x.id === ev.playerId) : void 0;
     const maxHp = p?.maxHp ?? 0;
+    const playedSound = (cardName, card) => {
+      if (card?.type === "equip") return card.slot === "armor" ? "armor" : card.slot?.startsWith("horse") ? "horse" : "weapon";
+      return CARD_SOUND[cardName] ?? "card";
+    };
     switch (ev.t) {
       case "turn": {
         const ms = 1600;
@@ -469,7 +721,7 @@
       }
       case "play": {
         const ms = 2200;
-        playSound(ev.name === "\u6740" ? "slash" : "card");
+        playSound(playedSound(ev.name, ev.card));
         ringSeat(ev.playerId, "gold", ms);
         for (const t of ev.targets) {
           if (t === ev.playerId) continue;
@@ -489,7 +741,7 @@
       }
       case "respond": {
         const ms = 1500;
-        playSound(ev.name === "\u6740" ? "slash" : ev.name === "\u95EA" ? "dodge" : "card");
+        playSound(playedSound(ev.name, ev.card));
         ringSeat(ev.playerId, "gold", ms);
         const card = ev.card ? bigCard(ev.card) : "";
         showStage(
@@ -501,7 +753,7 @@
       }
       case "judge": {
         const ms = 2100;
-        playSound("card");
+        playSound("judge");
         ringSeat(ev.playerId, "gold", ms);
         const card = ev.card ? bigCard(ev.card) : "";
         showStage(
@@ -579,7 +831,7 @@
       }
       case "equip": {
         const ms = 1700;
-        playSound("card");
+        playSound(playedSound(ev.card.name, ev.card));
         ringSeat(ev.playerId, "gold", ms);
         showStage(
           `<div class="stage-inner">${bigCard(ev.card)}<div class="stage-text">${esc(name)} \u88C5\u5907 <b>\u3010${esc(
@@ -751,6 +1003,7 @@
       renderOverlay();
       return;
     }
+    primeCardArt();
     renderTopbar();
     renderMe();
     renderSeats();
@@ -1863,15 +2116,44 @@
     return card;
   }
   function cardEl(card, size) {
-    const cls = ["card", cardColor(card) === "red" ? "red" : "black"];
+    const cls = ["card", cardColor(card) === "red" ? "red" : "black", `t-${card.type}`];
     if (size === "small") cls.push("small");
-    const node = h("button", { className: cls.join(" "), title: CARD_TEXT[card.name] ?? "" });
+    if (card.name.length >= 4) cls.push("name-long");
+    if (card.name.length >= 5) cls.push("name-xlong");
+    const node = h("button", { className: cls.join(" "), title: CARD_TEXT[card.name] ?? cardLabel(card) });
+    const art = CARD_ART[card.name];
+    const artBox = h("span", { className: "card-art" });
+    if (art) {
+      artBox.append(
+        h("img", {
+          src: `./assets/art/cards/${art.src}.webp`,
+          alt: "",
+          draggable: false,
+          style: art.filter ? `filter:${art.filter}` : void 0
+        })
+      );
+    }
+    artBox.append(
+      h("span", { className: "card-seal", textContent: card.type === "equip" ? "\u5668" : card.type === "basic" ? "\u6B66" : "\u7B56" })
+    );
+    const nameBox = h("span", { className: "cname" });
+    for (const ch of card.name) nameBox.append(h("span", { textContent: ch }));
+    const slotText = card.slot === "weapon" ? `\u653B${card.range}` : card.slot === "armor" ? "\u9632\u5177" : card.slot === "horsePlus" ? "+1\u9A6C" : card.slot === "horseMinus" ? "-1\u9A6C" : "";
     node.append(
-      h("span", { className: "card-watermark", textContent: card.type === "equip" ? "\u5668" : card.type === "basic" ? "\u6B66" : "\u7B56" }),
-      h("span", { className: "suit", textContent: SUIT_LABEL[card.suit] }),
-      h("span", { className: "rank", textContent: rankLabel(card.rank) }),
-      h("span", { className: "cname", textContent: card.name }),
-      h("span", { className: "ctype", textContent: TYPE_LABEL[card.type] })
+      h(
+        "span",
+        { className: "card-corner" },
+        h("span", { className: "rank", textContent: rankLabel(card.rank) }),
+        h("span", { className: "suit", textContent: SUIT_LABEL[card.suit] })
+      ),
+      nameBox,
+      artBox,
+      h(
+        "span",
+        { className: "card-foot" },
+        h("span", { className: "ctype", textContent: TYPE_LABEL[card.type] }),
+        slotText ? h("span", { className: "cslot", textContent: slotText }) : null
+      )
     );
     return node;
   }

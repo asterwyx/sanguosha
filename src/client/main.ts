@@ -15,6 +15,7 @@ import type {
 } from '../shared/protocol.js';
 import type { Card, Hero } from '../shared/types.js';
 import { IDENTITY_LABEL, KINGDOM_LABEL, SUIT_LABEL, cardColor, cardLabel, rankLabel } from '../shared/types.js';
+import { CARD_TEXT as CARD_RULES } from '../shared/cards.js';
 import { isSoundEnabled, playSound, primeAudio, setSoundEnabled, setSoundVolume, soundVolume } from './audio.js';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => document.querySelector(sel) as T;
@@ -49,8 +50,78 @@ function esc(s: string): string {
 
 const TYPE_LABEL: Record<Card['type'], string> = { basic: '基本', trick: '锦囊', delayed: '延时', equip: '装备' };
 const SLOT_PREFIX: Record<string, string> = { weapon: '武器', armor: '防具', horsePlus: '+1马', horseMinus: '-1马' };
-const CARD_TEXT: Record<string, string> = {};
 const IDENTITY_CLASS: Record<string, string> = { lord: 'lord', loyalist: 'loyal', rebel: 'rebel', traitor: 'traitor' };
+
+interface CardArt {
+  src: string;
+  filter?: string;
+}
+
+// 原版风格牌面插图：同图装备通过颜色/明暗区分。
+const CARD_ART: Record<string, CardArt> = {
+  杀: { src: 'sha' },
+  闪: { src: 'shan' },
+  桃: { src: 'tao' },
+  决斗: { src: 'duel' },
+  过河拆桥: { src: 'bridge' },
+  顺手牵羊: { src: 'sheep' },
+  万箭齐发: { src: 'arrows' },
+  南蛮入侵: { src: 'barbarians' },
+  桃园结义: { src: 'oath' },
+  五谷丰登: { src: 'harvest' },
+  无中生有: { src: 'creation' },
+  借刀杀人: { src: 'duel', filter: 'sepia(.35) hue-rotate(-18deg) saturate(.9)' },
+  无懈可击: { src: 'nullify' },
+  闪电: { src: 'lightning' },
+  乐不思蜀: { src: 'indulgence' },
+  诸葛连弩: { src: 'bow' },
+  寒冰剑: { src: 'sword', filter: 'hue-rotate(160deg) brightness(1.18) saturate(.75)' },
+  青釭剑: { src: 'sword', filter: 'hue-rotate(200deg) brightness(.9) saturate(1.15)' },
+  雌雄双股剑: { src: 'sword', filter: 'sepia(.3) hue-rotate(-25deg)' },
+  青龙偃月刀: { src: 'polearm' },
+  丈八蛇矛: { src: 'polearm', filter: 'hue-rotate(35deg) saturate(.9)' },
+  贯石斧: { src: 'polearm', filter: 'grayscale(.25) contrast(1.12)' },
+  方天画戟: { src: 'polearm', filter: 'hue-rotate(-20deg) brightness(1.08)' },
+  麒麟弓: { src: 'bow', filter: 'hue-rotate(25deg) saturate(1.1)' },
+  八卦阵: { src: 'armor', filter: 'hue-rotate(45deg)' },
+  仁王盾: { src: 'armor', filter: 'hue-rotate(-45deg) saturate(1.15)' },
+  的卢: { src: 'horse-dark', filter: 'grayscale(1) brightness(1.55) contrast(.9)' },
+  绝影: { src: 'horse-dark' },
+  爪黄飞电: { src: 'horse-red', filter: 'hue-rotate(25deg) brightness(1.15) saturate(.9)' },
+  赤兔: { src: 'horse-red' },
+  大宛: { src: 'horse-dark', filter: 'sepia(.35) brightness(1.12)' },
+  紫骍: { src: 'horse-red', filter: 'hue-rotate(265deg) saturate(.75) brightness(1.05)' },
+};
+
+// 首次进入对局后预载牌面插图，避免翻出大牌时才加载。
+let cardArtPrimed = false;
+function primeCardArt(): void {
+  if (cardArtPrimed) return;
+  cardArtPrimed = true;
+  for (const art of Object.values(CARD_ART)) {
+    const img = new Image();
+    img.src = `./assets/art/cards/${art.src}.webp`;
+  }
+}
+
+// 出牌音效与牌面内容对应：基本牌、锦囊、延时锦囊各用自己的声音。
+const CARD_SOUND: Record<string, Parameters<typeof playSound>[0]> = {
+  杀: 'sha',
+  闪: 'shan',
+  桃: 'tao',
+  决斗: 'duel',
+  过河拆桥: 'dismantle',
+  顺手牵羊: 'steal',
+  万箭齐发: 'arrows',
+  南蛮入侵: 'barbarians',
+  桃园结义: 'oath',
+  五谷丰登: 'harvest',
+  无中生有: 'creation',
+  借刀杀人: 'duel',
+  无懈可击: 'nullify',
+  闪电: 'lightning',
+  乐不思蜀: 'indulgence',
+};
 
 // ───────────────────────── 状态 ─────────────────────────
 
@@ -449,6 +520,10 @@ function applyEvent(ev: GameEvent): number {
   const name = playerName(ev.playerId);
   const p = ev.playerId ? view?.players.find((x) => x.id === ev.playerId) : undefined;
   const maxHp = p?.maxHp ?? 0;
+  const playedSound = (cardName: string, card?: Card): Parameters<typeof playSound>[0] => {
+    if (card?.type === 'equip') return card.slot === 'armor' ? 'armor' : card.slot?.startsWith('horse') ? 'horse' : 'weapon';
+    return CARD_SOUND[cardName] ?? 'card';
+  };
 
   switch (ev.t) {
     case 'turn': {
@@ -460,7 +535,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'play': {
       const ms = 2200;
-      playSound(ev.name === '杀' ? 'slash' : 'card');
+      playSound(playedSound(ev.name, ev.card));
       ringSeat(ev.playerId, 'gold', ms);
       for (const t of ev.targets) {
         if (t === ev.playerId) continue;
@@ -480,7 +555,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'respond': {
       const ms = 1500;
-      playSound(ev.name === '杀' ? 'slash' : ev.name === '闪' ? 'dodge' : 'card');
+      playSound(playedSound(ev.name, ev.card));
       ringSeat(ev.playerId, 'gold', ms);
       const card = ev.card ? bigCard(ev.card) : '';
       showStage(
@@ -492,7 +567,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'judge': {
       const ms = 2100;
-      playSound('card');
+      playSound('judge');
       ringSeat(ev.playerId, 'gold', ms);
       const card = ev.card ? bigCard(ev.card) : '';
       showStage(
@@ -576,7 +651,7 @@ function applyEvent(ev: GameEvent): number {
     }
     case 'equip': {
       const ms = 1700;
-      playSound('card');
+      playSound(playedSound(ev.card.name, ev.card));
       ringSeat(ev.playerId, 'gold', ms);
       showStage(
         `<div class="stage-inner">${bigCard(ev.card)}<div class="stage-text">${esc(name)} 装备 <b>【${esc(
@@ -758,6 +833,7 @@ function render(): void {
     renderOverlay();
     return;
   }
+  primeCardArt();
   renderTopbar();
   renderMe();
   renderSeats();
@@ -1939,15 +2015,41 @@ function heroCardEl(hero: Hero, onclick: () => void): HTMLElement {
 }
 
 function cardEl(card: Card, size?: 'small'): HTMLButtonElement {
-  const cls = ['card', cardColor(card) === 'red' ? 'red' : 'black'];
+  const cls = ['card', cardColor(card) === 'red' ? 'red' : 'black', `t-${card.type}`];
   if (size === 'small') cls.push('small');
-  const node = h('button', { className: cls.join(' '), title: CARD_TEXT[card.name] ?? '' } as Record<string, unknown>);
+  if (card.name.length >= 4) cls.push('name-long');
+  if (card.name.length >= 5) cls.push('name-xlong');
+  const node = h('button', { className: cls.join(' '), title: CARD_RULES[card.name] ?? cardLabel(card) } as Record<string, unknown>);
+  const art = CARD_ART[card.name];
+  const artBox = h('span', { className: 'card-art' });
+  if (art) {
+    artBox.append(
+      h('img', {
+        src: `./assets/art/cards/${art.src}.webp`,
+        alt: '',
+        draggable: false,
+        style: art.filter ? `filter:${art.filter}` : undefined,
+      } as Record<string, unknown>),
+    );
+  }
+  artBox.append(
+    h('span', { className: 'card-seal', textContent: card.type === 'equip' ? '器' : card.type === 'basic' ? '武' : '策' }),
+  );
+  const nameBox = h('span', { className: 'cname' });
+  for (const ch of card.name) nameBox.append(h('span', { textContent: ch }));
+  const slotText =
+    card.slot === 'weapon' ? `攻${card.range}` : card.slot === 'armor' ? '防具' : card.slot === 'horsePlus' ? '+1马' : card.slot === 'horseMinus' ? '-1马' : '';
   node.append(
-    h('span', { className: 'card-watermark', textContent: card.type === 'equip' ? '器' : card.type === 'basic' ? '武' : '策' }),
-    h('span', { className: 'suit', textContent: SUIT_LABEL[card.suit] }),
-    h('span', { className: 'rank', textContent: rankLabel(card.rank) }),
-    h('span', { className: 'cname', textContent: card.name }),
-    h('span', { className: 'ctype', textContent: TYPE_LABEL[card.type] }),
+    h('span', { className: 'card-corner' },
+      h('span', { className: 'rank', textContent: rankLabel(card.rank) }),
+      h('span', { className: 'suit', textContent: SUIT_LABEL[card.suit] }),
+    ),
+    nameBox,
+    artBox,
+    h('span', { className: 'card-foot' },
+      h('span', { className: 'ctype', textContent: TYPE_LABEL[card.type] }),
+      slotText ? h('span', { className: 'cslot', textContent: slotText }) : null,
+    ),
   );
   return node;
 }
