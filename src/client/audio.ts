@@ -1,6 +1,63 @@
-type SoundName = 'click' | 'card' | 'draw' | 'slash' | 'dodge' | 'damage' | 'heal' | 'skill' | 'turn' | 'death';
+type SoundName =
+  | 'click'
+  | 'card'
+  | 'draw'
+  | 'slash'
+  | 'dodge'
+  | 'damage'
+  | 'heal'
+  | 'skill'
+  | 'turn'
+  | 'death'
+  | 'sha'
+  | 'shan'
+  | 'tao'
+  | 'duel'
+  | 'dismantle'
+  | 'steal'
+  | 'arrows'
+  | 'barbarians'
+  | 'oath'
+  | 'harvest'
+  | 'creation'
+  | 'nullify'
+  | 'lightning'
+  | 'indulgence'
+  | 'weapon'
+  | 'armor'
+  | 'horse'
+  | 'judge';
 
-const SOUND_NAMES: SoundName[] = ['click', 'card', 'draw', 'slash', 'dodge', 'damage', 'heal', 'skill', 'turn', 'death'];
+const SOUND_NAMES: SoundName[] = [
+  'click',
+  'card',
+  'draw',
+  'slash',
+  'dodge',
+  'damage',
+  'heal',
+  'skill',
+  'turn',
+  'death',
+  'sha',
+  'shan',
+  'tao',
+  'duel',
+  'dismantle',
+  'steal',
+  'arrows',
+  'barbarians',
+  'oath',
+  'harvest',
+  'creation',
+  'nullify',
+  'lightning',
+  'indulgence',
+  'weapon',
+  'armor',
+  'horse',
+  'judge',
+];
 const clips = new Map<SoundName, HTMLAudioElement>();
 let enabled = localStorage.getItem('sgs.sound') !== 'off';
 const savedVolume = localStorage.getItem('sgs.volume');
