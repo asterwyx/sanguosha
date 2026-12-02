@@ -462,6 +462,40 @@ button.card { padding: 0; }
 .card.small.name-long .cname { font-size: calc(var(--card-w) * .155); }
 .card.small.name-xlong .cname { font-size: calc(var(--card-w) * .132); }
 
+/* 官方原画模式：整张牌用本地授权图片，自绘牌名/插画/牌型隐藏。 */
+.card.official {
+  background: #0c0905;
+  border-color: #2a1c0d;
+}
+.card.official::before { display: none; }
+.card.official .cname,
+.card.official .card-art,
+.card.official .card-foot { display: none; }
+.card .official-face {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  object-fit: fill;
+  display: block;
+  z-index: 5;
+  border-radius: 6px;
+}
+.card.official .card-corner {
+  left: 1%; top: 0.5%;
+  width: 26%; height: 26%;
+  z-index: 6;
+}
+.card.official .rank { font-size: calc(var(--card-w) * .18); line-height: .9; }
+.card.official .suit { font-size: calc(var(--card-w) * .15); margin-top: 0; }
+.card.official.red .rank, .card.official.red .suit {
+  color: #a51f16;
+  text-shadow: 0 0 2px #f7ecd0, 0 1px 0 #f7ecd0, 1px 0 0 #f7ecd0;
+}
+.card.official.black .rank, .card.official.black .suit {
+  color: #191611;
+  text-shadow: 0 0 2px #f7ecd0, 0 1px 0 #f7ecd0, 1px 0 0 #f7ecd0;
+}
+
 /* 操作区：屏幕正中央 */
 #action {
   position: absolute;
