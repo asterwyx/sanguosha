@@ -183,11 +183,14 @@ server {
 
 仓库不提交官方卡牌原画。若你持有官方素材授权，可在本地放置：
 
-- `public/assets/art/official/card/<牌名>.webp`：手牌牌面（约 93×130）。
-- `public/assets/art/official/big/<牌名>.webp`：中央大牌（约 200×281）。
-- `public/assets/art/official/manifest.json`：`{"cards":["杀","闪"],"big":["杀","闪"]}`，列出实际存在的牌名。
+- `public/assets/art/official/card/`：全部卡牌手牌图（标准包 + 军争等扩展，约 93×130）。
+- `public/assets/art/official/big/`：中央大牌图（约 200×281）。
+- `public/assets/art/official/general/`：完整武将牌（约 200×290）。
+- `public/assets/art/official/general-avatar/`：武将头像（约 276×233）。
+- `public/assets/art/official/manifest.json`：客户端可直接使用的牌名/武将名清单。
+- `public/assets/art/official/catalog.json`：QSanguosha 原始键名到中文名、文件名的映射，便于后续接入军争包。
 
-客户端会优先加载官方图，缺失时自动回退到原创插画；该目录已加入 `.gitignore`。
+当前客户端已接入标准包牌面与武将头像；扩展卡牌和完整武将牌已就位，后续扩展可直接使用。官方图缺失时自动回退到原创插画；该目录已加入 `.gitignore`。
 
 ### 牌（标准包 108 张）
 

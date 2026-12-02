@@ -97,32 +97,49 @@ const CARD_ART: Record<string, CardArt> = {
 const OFFICIAL_ART_ROOT = './assets/art/official';
 let officialCards = new Set<string>();
 let officialBig = new Set<string>();
+let officialGenerals = new Set<string>();
+let officialAvatars = new Set<string>();
 let officialPreloaded = false;
 
 function officialPath(name: string, big: boolean): string {
   return `${OFFICIAL_ART_ROOT}/${big ? 'big' : 'card'}/${encodeURIComponent(name)}.webp`;
 }
 
+function officialGeneralPath(name: string, avatar: boolean): string {
+  return `${OFFICIAL_ART_ROOT}/${avatar ? 'general-avatar' : 'general'}/${encodeURIComponent(name)}.webp`;
+}
+
+function heroArtSrc(name: string | undefined, kingdom: string, preferCard: boolean): string {
+  if (name) {
+    if (preferCard && officialGenerals.has(name)) return officialGeneralPath(name, false);
+    if (officialAvatars.has(name)) return officialGeneralPath(name, true);
+  }
+  return `./assets/art/hero-${kingdom}.webp`;
+}
+
 function preloadOfficialArt(): void {
   if (officialPreloaded || officialCards.size === 0) return;
   officialPreloaded = true;
-  for (const name of officialCards) {
+  for (const name of Object.keys(CARD_ART)) {
+    if (!officialCards.has(name)) continue;
     const img = new Image();
     img.src = officialPath(name, false);
-  }
-  for (const name of officialBig) {
-    const img = new Image();
-    img.src = officialPath(name, true);
+    if (officialBig.has(name)) {
+      const big = new Image();
+      big.src = officialPath(name, true);
+    }
   }
 }
 
 function loadOfficialArt(): void {
   fetch(`${OFFICIAL_ART_ROOT}/manifest.json`, { cache: 'no-cache' })
     .then((res) => (res.ok ? res.json() : null))
-    .then((manifest: { cards?: string[]; big?: string[] } | null) => {
+    .then((manifest: { cards?: string[]; big?: string[]; generals?: string[]; avatars?: string[] } | null) => {
       if (!manifest) return;
       officialCards = new Set(manifest.cards ?? []);
       officialBig = new Set(manifest.big ?? []);
+      officialGenerals = new Set(manifest.generals ?? []);
+      officialAvatars = new Set(manifest.avatars ?? []);
       preloadOfficialArt();
       if (room && view) render();
     })
@@ -1234,9 +1251,14 @@ function seatEl(p: PlayerPublic, canTarget: boolean, chosen: boolean): HTMLEleme
   el.append(
     h('img', {
       className: 'seat-portrait',
-      src: `./assets/art/hero-${p.kingdom}.webp`,
+      src: heroArtSrc(p.heroName, p.kingdom, false),
       alt: '',
       draggable: false,
+      onerror: (event: Event) => {
+        const img = event.currentTarget as HTMLImageElement;
+        img.onerror = null;
+        img.src = `./assets/art/hero-${p.kingdom}.webp`;
+      },
     } as Record<string, unknown>),
     h(
       'div',
@@ -1328,9 +1350,14 @@ function renderMe(): void {
   info.append(
     h('img', {
       className: 'my-portrait',
-      src: `./assets/art/hero-${me.kingdom}.webp`,
+      src: heroArtSrc(me.heroName, me.kingdom, false),
       alt: me.heroName ?? '',
       draggable: false,
+      onerror: (event: Event) => {
+        const img = event.currentTarget as HTMLImageElement;
+        img.onerror = null;
+        img.src = `./assets/art/hero-${me.kingdom}.webp`;
+      },
     } as Record<string, unknown>),
     h('div', { className: 'my-name', textContent: `${me.name}${me.identity ? ` · ${IDENTITY_LABEL[me.identity]}` : ''}` }),
     h('div', { className: 'my-sub', textContent: `${me.heroName ?? ''}（${KINGDOM_LABEL[me.kingdom]}）` }),
@@ -2038,9 +2065,14 @@ function heroCardEl(hero: Hero, onclick: () => void): HTMLElement {
   card.append(
     h('div', { className: `hero-art ${hero.kingdom}` },
       h('img', {
-        src: `./assets/art/hero-${hero.kingdom}.webp`,
+        src: heroArtSrc(hero.name, hero.kingdom, false),
         alt: `${KINGDOM_LABEL[hero.kingdom]}势力武将`,
         draggable: false,
+        onerror: (event: Event) => {
+          const img = event.currentTarget as HTMLImageElement;
+          img.onerror = null;
+          img.src = `./assets/art/hero-${hero.kingdom}.webp`;
+        },
       } as Record<string, unknown>),
     ),
     h(

@@ -350,20 +350,33 @@
   var OFFICIAL_ART_ROOT = "./assets/art/official";
   var officialCards = /* @__PURE__ */ new Set();
   var officialBig = /* @__PURE__ */ new Set();
+  var officialGenerals = /* @__PURE__ */ new Set();
+  var officialAvatars = /* @__PURE__ */ new Set();
   var officialPreloaded = false;
   function officialPath(name, big) {
     return `${OFFICIAL_ART_ROOT}/${big ? "big" : "card"}/${encodeURIComponent(name)}.webp`;
   }
+  function officialGeneralPath(name, avatar) {
+    return `${OFFICIAL_ART_ROOT}/${avatar ? "general-avatar" : "general"}/${encodeURIComponent(name)}.webp`;
+  }
+  function heroArtSrc(name, kingdom, preferCard) {
+    if (name) {
+      if (preferCard && officialGenerals.has(name)) return officialGeneralPath(name, false);
+      if (officialAvatars.has(name)) return officialGeneralPath(name, true);
+    }
+    return `./assets/art/hero-${kingdom}.webp`;
+  }
   function preloadOfficialArt() {
     if (officialPreloaded || officialCards.size === 0) return;
     officialPreloaded = true;
-    for (const name of officialCards) {
+    for (const name of Object.keys(CARD_ART)) {
+      if (!officialCards.has(name)) continue;
       const img = new Image();
       img.src = officialPath(name, false);
-    }
-    for (const name of officialBig) {
-      const img = new Image();
-      img.src = officialPath(name, true);
+      if (officialBig.has(name)) {
+        const big = new Image();
+        big.src = officialPath(name, true);
+      }
     }
   }
   function loadOfficialArt() {
@@ -371,6 +384,8 @@
       if (!manifest) return;
       officialCards = new Set(manifest.cards ?? []);
       officialBig = new Set(manifest.big ?? []);
+      officialGenerals = new Set(manifest.generals ?? []);
+      officialAvatars = new Set(manifest.avatars ?? []);
       preloadOfficialArt();
       if (room && view) render();
     }).catch(() => {
@@ -1369,9 +1384,14 @@
     el.append(
       h("img", {
         className: "seat-portrait",
-        src: `./assets/art/hero-${p.kingdom}.webp`,
+        src: heroArtSrc(p.heroName, p.kingdom, false),
         alt: "",
-        draggable: false
+        draggable: false,
+        onerror: (event) => {
+          const img = event.currentTarget;
+          img.onerror = null;
+          img.src = `./assets/art/hero-${p.kingdom}.webp`;
+        }
       }),
       h(
         "div",
@@ -1459,9 +1479,14 @@
     info.append(
       h("img", {
         className: "my-portrait",
-        src: `./assets/art/hero-${me.kingdom}.webp`,
+        src: heroArtSrc(me.heroName, me.kingdom, false),
         alt: me.heroName ?? "",
-        draggable: false
+        draggable: false,
+        onerror: (event) => {
+          const img = event.currentTarget;
+          img.onerror = null;
+          img.src = `./assets/art/hero-${me.kingdom}.webp`;
+        }
       }),
       h("div", { className: "my-name", textContent: `${me.name}${me.identity ? ` \xB7 ${IDENTITY_LABEL[me.identity]}` : ""}` }),
       h("div", { className: "my-sub", textContent: `${me.heroName ?? ""}\uFF08${KINGDOM_LABEL[me.kingdom]}\uFF09` }),
@@ -2133,9 +2158,14 @@
         "div",
         { className: `hero-art ${hero.kingdom}` },
         h("img", {
-          src: `./assets/art/hero-${hero.kingdom}.webp`,
+          src: heroArtSrc(hero.name, hero.kingdom, false),
           alt: `${KINGDOM_LABEL[hero.kingdom]}\u52BF\u529B\u6B66\u5C06`,
-          draggable: false
+          draggable: false,
+          onerror: (event) => {
+            const img = event.currentTarget;
+            img.onerror = null;
+            img.src = `./assets/art/hero-${hero.kingdom}.webp`;
+          }
         })
       ),
       h(
