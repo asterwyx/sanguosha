@@ -93,11 +93,48 @@ const CARD_ART: Record<string, CardArt> = {
   紫骍: { src: 'horse-red', filter: 'hue-rotate(265deg) saturate(.75) brightness(1.05)' },
 };
 
+// 官方卡牌原画为本地授权素材，不随仓库分发；目录缺失时自动回退到上面的原创插画。
+const OFFICIAL_ART_ROOT = './assets/art/official';
+let officialCards = new Set<string>();
+let officialBig = new Set<string>();
+let officialPreloaded = false;
+
+function officialPath(name: string, big: boolean): string {
+  return `${OFFICIAL_ART_ROOT}/${big ? 'big' : 'card'}/${encodeURIComponent(name)}.webp`;
+}
+
+function preloadOfficialArt(): void {
+  if (officialPreloaded || officialCards.size === 0) return;
+  officialPreloaded = true;
+  for (const name of officialCards) {
+    const img = new Image();
+    img.src = officialPath(name, false);
+  }
+  for (const name of officialBig) {
+    const img = new Image();
+    img.src = officialPath(name, true);
+  }
+}
+
+function loadOfficialArt(): void {
+  fetch(`${OFFICIAL_ART_ROOT}/manifest.json`, { cache: 'no-cache' })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((manifest: { cards?: string[]; big?: string[] } | null) => {
+      if (!manifest) return;
+      officialCards = new Set(manifest.cards ?? []);
+      officialBig = new Set(manifest.big ?? []);
+      preloadOfficialArt();
+      if (room && view) render();
+    })
+    .catch(() => {});
+}
+
 // 首次进入对局后预载牌面插图，避免翻出大牌时才加载。
 let cardArtPrimed = false;
 function primeCardArt(): void {
   if (cardArtPrimed) return;
   cardArtPrimed = true;
+  preloadOfficialArt();
   for (const art of Object.values(CARD_ART)) {
     const img = new Image();
     img.src = `./assets/art/cards/${art.src}.webp`;
@@ -348,6 +385,14 @@ function drawArrow(fromId: string, toId: string, ms = 1200): void {
 function bigCard(card: Card): string {
   const el = cardEl(card);
   el.classList.add('stage-card');
+  const img = el.querySelector<HTMLImageElement>('.official-face');
+  if (img && officialBig.has(card.name)) {
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = officialPath(card.name, false);
+    };
+    img.src = officialPath(card.name, true);
+  }
   return el.outerHTML;
 }
 
@@ -2019,6 +2064,8 @@ function cardEl(card: Card, size?: 'small'): HTMLButtonElement {
   if (size === 'small') cls.push('small');
   if (card.name.length >= 4) cls.push('name-long');
   if (card.name.length >= 5) cls.push('name-xlong');
+  const official = officialCards.has(card.name);
+  if (official) cls.push('official');
   const node = h('button', { className: cls.join(' '), title: CARD_RULES[card.name] ?? cardLabel(card) } as Record<string, unknown>);
   const art = CARD_ART[card.name];
   const artBox = h('span', { className: 'card-art' });
@@ -2051,6 +2098,19 @@ function cardEl(card: Card, size?: 'small'): HTMLButtonElement {
       slotText ? h('span', { className: 'cslot', textContent: slotText }) : null,
     ),
   );
+  if (official) {
+    const face = h('img', {
+      className: 'official-face',
+      src: officialPath(card.name, false),
+      alt: '',
+      draggable: false,
+      onerror: () => {
+        node.classList.remove('official');
+        face.remove();
+      },
+    } as Record<string, unknown>);
+    node.append(face);
+  }
   return node;
 }
 
@@ -2069,6 +2129,7 @@ document.addEventListener(
   true,
 );
 
+loadOfficialArt();
 connect();
 render();
 

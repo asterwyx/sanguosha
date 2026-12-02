@@ -347,10 +347,40 @@
     \u5927\u5B9B: { src: "horse-dark", filter: "sepia(.35) brightness(1.12)" },
     \u7D2B\u9A8D: { src: "horse-red", filter: "hue-rotate(265deg) saturate(.75) brightness(1.05)" }
   };
+  var OFFICIAL_ART_ROOT = "./assets/art/official";
+  var officialCards = /* @__PURE__ */ new Set();
+  var officialBig = /* @__PURE__ */ new Set();
+  var officialPreloaded = false;
+  function officialPath(name, big) {
+    return `${OFFICIAL_ART_ROOT}/${big ? "big" : "card"}/${encodeURIComponent(name)}.webp`;
+  }
+  function preloadOfficialArt() {
+    if (officialPreloaded || officialCards.size === 0) return;
+    officialPreloaded = true;
+    for (const name of officialCards) {
+      const img = new Image();
+      img.src = officialPath(name, false);
+    }
+    for (const name of officialBig) {
+      const img = new Image();
+      img.src = officialPath(name, true);
+    }
+  }
+  function loadOfficialArt() {
+    fetch(`${OFFICIAL_ART_ROOT}/manifest.json`, { cache: "no-cache" }).then((res) => res.ok ? res.json() : null).then((manifest) => {
+      if (!manifest) return;
+      officialCards = new Set(manifest.cards ?? []);
+      officialBig = new Set(manifest.big ?? []);
+      preloadOfficialArt();
+      if (room && view) render();
+    }).catch(() => {
+    });
+  }
   var cardArtPrimed = false;
   function primeCardArt() {
     if (cardArtPrimed) return;
     cardArtPrimed = true;
+    preloadOfficialArt();
     for (const art of Object.values(CARD_ART)) {
       const img = new Image();
       img.src = `./assets/art/cards/${art.src}.webp`;
@@ -550,6 +580,14 @@
   function bigCard(card) {
     const el = cardEl(card);
     el.classList.add("stage-card");
+    const img = el.querySelector(".official-face");
+    if (img && officialBig.has(card.name)) {
+      img.onerror = () => {
+        img.onerror = null;
+        img.src = officialPath(card.name, false);
+      };
+      img.src = officialPath(card.name, true);
+    }
     return el.outerHTML;
   }
   function midCard(card) {
@@ -2120,6 +2158,8 @@
     if (size === "small") cls.push("small");
     if (card.name.length >= 4) cls.push("name-long");
     if (card.name.length >= 5) cls.push("name-xlong");
+    const official = officialCards.has(card.name);
+    if (official) cls.push("official");
     const node = h("button", { className: cls.join(" "), title: CARD_TEXT[card.name] ?? cardLabel(card) });
     const art = CARD_ART[card.name];
     const artBox = h("span", { className: "card-art" });
@@ -2155,6 +2195,19 @@
         slotText ? h("span", { className: "cslot", textContent: slotText }) : null
       )
     );
+    if (official) {
+      const face = h("img", {
+        className: "official-face",
+        src: officialPath(card.name, false),
+        alt: "",
+        draggable: false,
+        onerror: () => {
+          node.classList.remove("official");
+          face.remove();
+        }
+      });
+      node.append(face);
+    }
     return node;
   }
   document.addEventListener(
@@ -2169,6 +2222,7 @@
     },
     true
   );
+  loadOfficialArt();
   connect();
   render();
   var resizeTimer = 0;
