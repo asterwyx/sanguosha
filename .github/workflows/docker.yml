@@ -53,7 +53,7 @@ jobs:
         run: |
           image=$(echo "${{ steps.meta.outputs.tags }}" | head -n 1)
           docker run -d --name sgs -p 3100:3100 "$image"
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3100/healthz; then
               echo "healthz ok: $image"
               exit 0
