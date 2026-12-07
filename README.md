@@ -103,6 +103,22 @@ DATABASE_URL=postgres://sgs:sgs@127.0.0.1:5432/sgs npm start
 
 仓库包含 `Dockerfile`、`.dockerignore`、`docker-compose.yml`（SQLite）和 `docker-compose.pg.yml`（PostgreSQL）。
 
+### 使用已发布镜像（GHCR）
+
+`main` 分支和 `v*` 标签会由 GitHub Actions 构建并推送到 `ghcr.io/asterwyx/sanguosha`（`linux/amd64`），不需要本地构建：
+
+```bash
+docker pull ghcr.io/asterwyx/sanguosha:latest
+docker run -d --name sanguosha -p 3100:3100 \
+  -v sgs-data:/data -e SQLITE_PATH=/data/sgs.db \
+  --restart unless-stopped ghcr.io/asterwyx/sanguosha:latest
+```
+
+标签：`latest`（默认分支）、`main`、`v1.2.3` / `1.2`（打 tag 时）、`sha-<短哈希>`。
+包默认是私有的，需要公开拉取时到 GitHub 的 package 设置里把可见性改成 public；否则先 `docker login ghcr.io`。
+
+### 本地构建
+
 SQLite（默认）：
 
 ```bash
@@ -123,6 +139,7 @@ docker compose -f docker-compose.pg.yml up -d --build
 - 容器以 `node` 用户运行，SQLite 数据在命名卷 `sgs-data` 的 `/data` 下。
 - 健康检查：`GET /healthz`。
 - 想改对外地址只影响启动日志，可设置 `PUBLIC_URL=https://sgs.asterwyx.top`。
+- 镜像构建/推送由 `.github/workflows/docker.yml` 负责：push 到 `main`、打 `v*` 标签或手动触发。
 
 ## 反向代理（Nginx 示例）
 
