@@ -141,6 +141,18 @@ docker compose -f docker-compose.pg.yml up -d --build
 - 想改对外地址只影响启动日志，可设置 `PUBLIC_URL=https://sgs.asterwyx.top`。
 - 镜像构建/推送由 `.github/workflows/docker.yml` 负责：push 到 `main`、打 `v*` 标签或手动触发。
 
+### k3s 集群部署
+
+`deploy/sgs.yaml` 是集群里的完整清单：Namespace、PVC（`storageClass: appdata`，`/data`）、
+Deployment（单副本 `Recreate`）、ClusterIP Service（80 → 3100）和 Traefik Ingress
+（`sgs.asterwyx.top`，cert-manager 签证书，探针走 `/healthz`），与集群里其它服务的部署方式一致。
+
+```bash
+kubectl apply -f deploy/sgs.yaml
+# 发布新镜像后重启（:latest 每次启动都会重新拉取）
+kubectl rollout restart deployment/sanguosha -n sgs
+```
+
 ## 反向代理（Nginx 示例）
 
 游戏需要同时代理 HTTP 和 WebSocket（`/ws`）：

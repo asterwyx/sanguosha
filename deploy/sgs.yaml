@@ -1,11 +1,108 @@
-# 三国杀服务在集群中的入口：把 sgs.asterwyx.top 反向代理到宿主机上运行的
-# `npm start`（默认 10.20.50.220:3100）。
+# 三国杀服务在 k3s 集群中的完整部署清单。
 #
-# 若以后改成在集群内部署 Pod，删掉 EndpointSlice，给 Service 加上 selector 即可。
+# 部署方式与集群里已有的服务（memos、openlist 等）保持一致：
+#   Deployment（Recreate） + PVC（storageClass: appdata，RWX） + ClusterIP Service + Traefik Ingress
+# 镜像来自 GitHub Actions 推送到 GHCR 的 ghcr.io/asterwyx/sanguosha（public）。
+#
+# 应用：
+#   kubectl apply -f deploy/sgs.yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: sgs
+---
+# SQLite 数据库文件（/data/sgs.db）持久化，数据落在 appdata 的 NFS provisioner 上。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sanguosha-data
+  namespace: sgs
+  labels:
+    app: sanguosha
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: appdata
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sanguosha
+  namespace: sgs
+  labels:
+    app: sanguosha
+spec:
+  replicas: 1
+  # SQLite 只能单实例写，滚动更新会让新旧 Pod 同时抢同一个数据库文件
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sanguosha
+  template:
+    metadata:
+      labels:
+        app: sanguosha
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        # 镜像里的 node 用户就是 uid/gid 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sanguosha
+          image: ghcr.io/asterwyx/sanguosha:latest
+          # :latest 是可变的，每次启动都重新拉取，避免节点上留着旧镜像
+          imagePullPolicy: Always
+          env:
+            - name: PORT
+              value: "3100"
+            - name: SQLITE_PATH
+              value: /data/sgs.db
+            - name: PUBLIC_URL
+              value: https://sgs.asterwyx.top
+          ports:
+            - name: http
+              containerPort: 3100
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: sanguosha-data
 ---
 apiVersion: v1
 kind: Service
@@ -15,32 +112,13 @@ metadata:
   labels:
     app: sanguosha
 spec:
-  # 不使用 selector：后端地址由下面的 EndpointSlice 手动指定
+  selector:
+    app: sanguosha
   ports:
     - name: http
       port: 80
       protocol: TCP
       targetPort: 3100
----
-apiVersion: discovery.k8s.io/v1
-kind: EndpointSlice
-metadata:
-  name: sanguosha
-  namespace: sgs
-  labels:
-    app: sanguosha
-    kubernetes.io/service-name: sanguosha
-addressType: IPv4
-ports:
-  - name: http
-    protocol: TCP
-    port: 3100
-endpoints:
-  # 宿主机（k3s 单节点）内网地址，三国杀服务监听 0.0.0.0:3100
-  - addresses:
-      - 10.20.50.220
-    conditions:
-      ready: true
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
